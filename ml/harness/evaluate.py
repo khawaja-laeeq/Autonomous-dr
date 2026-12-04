@@ -594,6 +594,7 @@ def evaluate(
     save_predictions: bool = False,
     split_mode: str = "time_based",
     retrain: str = "none",
+    label: str | None = None,
     **detector_kwargs: Any,
 ) -> EvalResult:
     """Score one detector on one dataset version.
@@ -618,7 +619,8 @@ def evaluate(
     result is named `<detector>+rolling` and carries refit counts in `extra`.
     """
     policy = RETRAIN_POLICIES[retrain]
-    result_name = detector_name if policy is None else f"{detector_name}+{retrain}"
+    base_name = label or detector_name
+    result_name = base_name if policy is None else f"{base_name}+{retrain}"
     manifest = load_manifest(dataset_version, root)
     if "detector_signals" in manifest and "signals" not in detector_kwargs:
         # Non-canonical signals (SMD): every detector, and every refit, must

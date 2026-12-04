@@ -172,6 +172,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json-out", type=Path, default=None)
     parser.add_argument("--render-from", type=Path, default=None)
     parser.add_argument(
+        "--detector-kwargs",
+        type=json.loads,
+        default={},
+        help='JSON settings passed to every detector, e.g. {"consecutive_breaches_required": 5}',
+    )
+    parser.add_argument(
+        "--label-suffix",
+        default="",
+        help="appended to each row's detector name (e.g. @c5), so variants stay apart",
+    )
+    parser.add_argument(
         "--modes",
         nargs="+",
         default=["none", "rolling"],
@@ -203,6 +214,8 @@ def main(argv: list[str] | None = None) -> int:
                     split_mode=args.split_mode,
                     retrain=mode,
                     save_predictions=args.save_predictions,
+                    label=f"{name}{args.label_suffix}" if args.label_suffix else None,
+                    **args.detector_kwargs,
                 )
                 results.append(result)
                 print(f"  f1={result.f1:.3f} fp={int(result.extra['false_positives'])}", flush=True)
