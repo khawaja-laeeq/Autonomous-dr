@@ -55,7 +55,18 @@ the alarms never stop. Fix: the **settled-new-level rule** (section 4, step 5).
 **(b) Training on a trailing few days throws away older history.** Weekly
 patterns and the original baseline would be forgotten. Fix: every refit
 trains on **all history seen so far** (section 4, step 3), so what the model
-knows only grows.
+knows only grows -- **until a level change is confirmed** by (a)'s rule.
+From then on, refits train on data **since the new level began**.
+
+> **Amendment, before any dataset result (unit tests only).** The first
+> build trained on all history even after an accepted shift. The unit test
+> for (a) showed why that cannot work: ~2 days of the old level against 2 h
+> of the new one leaves the new level a small minority, so the refitted
+> model still flagged it and the rule fired 5 times in a row without the
+> alarms ever stopping. A median-based detector (`threshold`) can never
+> learn a minority level at all. Data from before a confirmed change
+> describes a level that no longer exists, so it stops being training data;
+> with no confirmed change, nothing is ever dropped.
 
 ## 4. Mechanism (harness only)
 
@@ -72,7 +83,9 @@ Walking the test slice in time order:
    timestamps, not wall-clock), counted from the first test window.
 3. **Training data = all history so far:** the initial training windows plus
    every test window already scored, minus the excluded ones (step 4). Capped
-   at the most recent **30 days**, which no current dataset reaches.
+   at the most recent **30 days**, which no current dataset reaches. After an
+   accepted level change (step 5), it is every window **since that level's
+   first alarm** instead (section 3b's amendment).
 4. **Exclusion (label-free):** labels are **never read** to pick refit data
    -- in the test slice they are the answer key, and the production job will
    not have them. Excluded: every window the detector flagged, plus **1 h of
@@ -91,8 +104,9 @@ Walking the test slice in time order:
      level below its training minimum. A failing or saturated resource is
      never a "new normal".
 
-   On acceptance, those 2 h are marked normal and the detector is **refitted
-   immediately** (not at night) on all history, including them. Windows after
+   On acceptance, the flagged windows of those 2 h are marked normal, the new
+   level is taken to start at the first of them, and the detector is
+   **refitted immediately** (not at night) on the data since then. Windows after
    an accepted level count as normal unless flagged by the refitted model.
    The incident was already raised when the alarms started; accepting only
    stops the repeats.
@@ -113,7 +127,7 @@ Walking the test slice in time order:
 | Setting | Value |
 | --- | --- |
 | Nightly refit cadence | every 24 h of telemetry time |
-| Refit training data | all history so far, most recent 30 days at most |
+| Refit training data | all history so far (since the last accepted level change, if any), most recent 30 days at most |
 | Exclusion guard | 1 h each side of a flagged window |
 | New level: window | last 2 h |
 | New level: sustained | >= 90% of windows flagged |
@@ -144,7 +158,8 @@ Walking the test slice in time order:
   `fit()` on a refit.
 - A flat, sustained shift is accepted and refitted on; a climbing series, a
   noisy series and a series at a hard limit are not.
-- Refit data keeps the earliest history (no trailing-window cut).
+- Refit data keeps the earliest history (no trailing-window cut) while no
+  level change has been accepted, and only the new level's data after one.
 - A nightly refit due mid-streak is deferred until the streak resets.
 
 ## 8. Out of scope for this step

@@ -71,8 +71,13 @@ from typing import IO, Any
 
 from core.models.domain import MetricWindow
 from ml.detectors import build
+from ml.harness.rolling import ROLLING, RetrainPolicy, Roller
 
 DEFAULT_DATASET_ROOT = Path("ml/datasets")
+
+#: `--retrain` choices. `none` is the static, fit-once harness every existing
+#: result was produced with; `rolling` is `docs/notes/rolling-retrain-design.md`.
+RETRAIN_POLICIES: dict[str, RetrainPolicy | None] = {"none": None, "rolling": ROLLING}
 
 
 @dataclass(frozen=True)
@@ -329,6 +334,9 @@ class _Tally:
     delays_by_shape: dict[str, list[float]] = field(default_factory=dict)
     episodes_by_shape: dict[str, int] = field(default_factory=dict)
     detected_by_shape: dict[str, int] = field(default_factory=dict)
+    refits_nightly: int = 0
+    refits_new_level: int = 0
+    refits_deferred: int = 0
 
 
 def _score_resource(
@@ -340,8 +348,15 @@ def _score_resource(
     predictions_out: IO[str] | None = None,
     recover: timedelta = timedelta(0),
     split_mode: str = "time_based",
-) -> None:
+    retrain: RetrainPolicy | None = None,
+) -> Roller | None:
     """Fit on this resource's normal train windows, score its test windows.
+
+    `retrain` is `None` for the static harness (fit once, score everything).
+    Given a policy, the test slice is walked by a `Roller`
+    (`ml/harness/rolling.py`), which may refit the detector as it goes; the
+    roller is returned so tests can inspect what each refit was fed. Labels
+    and tallying are identical on both paths.
 
     `split_mode` selects the split: `"time_based"` (default) is ADR-0008's
     70/15/15, identical for every dataset except NAB. `"nab"` is
@@ -361,7 +376,7 @@ def _score_resource(
     `docs/results/results-v5.md`, "zero-second detection delays".
     """
     if len(windows) < 10:
-        return
+        return None
 
     if split_mode == "nab":
         train_slice, test_slice = nab_protocol_split(len(windows))
@@ -372,7 +387,7 @@ def _score_resource(
 
     train_windows = [w for w in windows[train_slice] if _fault_at(w, intervals) is None]
     if len(train_windows) < 2:
-        return
+        return None
 
     detector = build(detector_name, **detector_kwargs)
     detector.fit(train_windows, val_windows or None)
@@ -397,10 +412,23 @@ def _score_resource(
     score_batch = getattr(detector, "score_batch", None)
     is_breach = getattr(detector, "is_breach", None)
     batch_scores: list[float] | None = None
-    if callable(score_batch) and callable(is_breach):
+    roller: Roller | None = None
+    if retrain is not None:
+        roller = Roller(
+            detector_name,
+            detector_kwargs,
+            detector,
+            train_windows + val_windows,
+            test_windows,
+            retrain,
+        )
+    elif callable(score_batch) and callable(is_breach):
         batch_scores = score_batch(test_windows)
 
     for index, window in enumerate(test_windows):
+        rolling_score: float | None = None
+        if roller is not None:
+            detector = roller.before(index, window)
         tally.test_windows += 1
         fault = _fault_at(window, intervals)
 
@@ -410,7 +438,9 @@ def _score_resource(
                 reset()
             active_episode = fault.episode
 
-        if batch_scores is not None and callable(is_breach):
+        if roller is not None:
+            predicted, rolling_score = roller.predict(index, window)
+        elif batch_scores is not None and callable(is_breach):
             predicted = is_breach(batch_scores[index])
         else:
             predicted = detector.is_anomaly(window)
@@ -440,12 +470,18 @@ def _score_resource(
             ):
                 first_alarm[credited.episode] = window.end
 
+        if roller is not None:
+            roller.after(index, window, bool(predicted))
+
         if predictions_out is not None:
             # Export only -- read, never consulted by the tally above, so
             # turning it on cannot change a single number in `EvalResult`.
-            score_value = (
-                batch_scores[index] if batch_scores is not None else detector.score(window)
-            )
+            if rolling_score is not None:
+                score_value = rolling_score
+            elif batch_scores is not None:
+                score_value = batch_scores[index]
+            else:
+                score_value = detector.score(window)
             predictions_out.write(
                 json.dumps(
                     {
@@ -476,6 +512,12 @@ def _score_resource(
         tally.delays_by_shape.setdefault(interval.shape, []).append(delay)
         tally.detected_by_shape[interval.shape] = tally.detected_by_shape.get(interval.shape, 0) + 1
 
+    if roller is not None:
+        tally.refits_nightly += roller.counts.nightly
+        tally.refits_new_level += roller.counts.new_level
+        tally.refits_deferred += roller.counts.deferred
+    return roller
+
 
 def evaluate(
     detector_name: str,
@@ -483,6 +525,7 @@ def evaluate(
     root: Path = DEFAULT_DATASET_ROOT,
     save_predictions: bool = False,
     split_mode: str = "time_based",
+    retrain: str = "none",
     **detector_kwargs: Any,
 ) -> EvalResult:
     """Score one detector on one dataset version.
@@ -501,7 +544,13 @@ def evaluate(
     `split_mode` defaults to `"time_based"` (ADR-0008's 70/15/15, unchanged).
     `"nab"` selects `nab_protocol_split` for NAB-sourced datasets only -- see
     `_score_resource` and `docs/notes/nab-design.md`.
+
+    `retrain` is a key of `RETRAIN_POLICIES`: `"none"` (default, the static
+    harness) or `"rolling"` (`docs/notes/rolling-retrain-design.md`). A rolling
+    result is named `<detector>+rolling` and carries refit counts in `extra`.
     """
+    policy = RETRAIN_POLICIES[retrain]
+    result_name = detector_name if policy is None else f"{detector_name}+{retrain}"
     manifest = load_manifest(dataset_version, root)
     intervals_by_resource = load_fault_intervals(dataset_version, root)
     recover = timedelta(minutes=float(manifest.get("schedule", {}).get("recover_minutes", 0.0)))
@@ -511,7 +560,7 @@ def evaluate(
         predictions_out: IO[str] | None = None
         if save_predictions:
             predictions_path = (
-                dataset_dir(dataset_version, root) / f"predictions-{detector_name}.jsonl"
+                dataset_dir(dataset_version, root) / f"predictions-{result_name}.jsonl"
             )
             predictions_out = stack.enter_context(
                 predictions_path.open("w", encoding="utf-8", newline="\n")
@@ -528,6 +577,7 @@ def evaluate(
                 predictions_out=predictions_out,
                 recover=recover,
                 split_mode=split_mode,
+                retrain=policy,
             )
 
     precision = tally.tp / (tally.tp + tally.fp) if (tally.tp + tally.fp) else 0.0
@@ -535,8 +585,27 @@ def evaluate(
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
     fpr = tally.fp / (tally.fp + tally.tn) if (tally.fp + tally.tn) else 0.0
 
+    extra: dict[str, float] = {
+        "true_positives": tally.tp,
+        "false_positives": tally.fp,
+        "true_negatives": tally.tn,
+        "false_negatives": tally.fn,
+        "train_windows": tally.train_windows,
+        "test_windows": tally.test_windows,
+        "episodes_detected": tally.episodes_detected,
+        "episode_detection_rate": (
+            tally.episodes_detected / tally.episodes_in_test if tally.episodes_in_test else 0.0
+        ),
+        "delay_samples": len(tally.delays_s),
+    }
+    if policy is not None:
+        # Only on rolling results, so a static result's `extra` is unchanged.
+        extra["refits_nightly"] = tally.refits_nightly
+        extra["refits_new_level"] = tally.refits_new_level
+        extra["refits_deferred"] = tally.refits_deferred
+
     return EvalResult(
-        detector=detector_name,
+        detector=result_name,
         dataset_version=dataset_version,
         precision=precision,
         recall=recall,
@@ -548,19 +617,7 @@ def evaluate(
         n_episodes=tally.episodes_in_test,
         seed=int(manifest.get("seed", 0)),
         notes="simulator data, practice only, not for the thesis",
-        extra={
-            "true_positives": tally.tp,
-            "false_positives": tally.fp,
-            "true_negatives": tally.tn,
-            "false_negatives": tally.fn,
-            "train_windows": tally.train_windows,
-            "test_windows": tally.test_windows,
-            "episodes_detected": tally.episodes_detected,
-            "episode_detection_rate": (
-                tally.episodes_detected / tally.episodes_in_test if tally.episodes_in_test else 0.0
-            ),
-            "delay_samples": len(tally.delays_s),
-        },
+        extra=extra,
         by_shape={
             shape: {
                 "episodes": float(count),
@@ -830,6 +887,14 @@ def main(argv: list[str] | None = None) -> int:
         "NAB probationary-period split (docs/notes/nab-design.md) -- only "
         "for NAB-sourced datasets.",
     )
+    parser.add_argument(
+        "--retrain",
+        choices=tuple(RETRAIN_POLICIES),
+        default="none",
+        help="'none' (default) fits once, as every existing result did. "
+        "'rolling' is docs/notes/rolling-retrain-design.md: nightly refits on "
+        "all history plus the settled-new-level rule.",
+    )
     args = parser.parse_args(argv)
     if args.out is None:
         args.out = Path(f"docs/results/results-{args.dataset_version}.md")
@@ -849,6 +914,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.dataset_root,
                 save_predictions=args.save_predictions,
                 split_mode=args.split_mode,
+                retrain=args.retrain,
             )
             results.append(result)
             print(
