@@ -39,6 +39,7 @@ service-account*.json
 .terraform.lock.hcl
 
 # Data & models (keep the loaders, not the payloads)
+ml/datasets/external/
 ml/datasets/**/*.parquet
 ml/datasets/**/*.csv
 ml/datasets/**/*.jsonl
