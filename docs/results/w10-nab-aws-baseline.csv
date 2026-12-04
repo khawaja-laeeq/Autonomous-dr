@@ -1,0 +1,4 @@
+detector,dataset_version,precision,recall,f1,false_positive_rate,detection_delay_p50_s,detection_delay_p95_s,detection_delay_p99_s,n_episodes,seed,notes,extra_tp,extra_fn,extra_fp,extra_series
+threshold,nab-aws,0.16,0.4444444444444444,0.23529411764705882,0.13496632630892896,600.0,600.0,600.0,9,0,"window=12, train=70% chronological, persistence=1",4,5,21,17
+iforest,nab-aws,0.04046242774566474,0.7777777777777778,0.07692307692307691,0.10819031066695634,0.0,419.99999999999955,563.9999999999997,9,0,"window=12, train=70% chronological, persistence=1",7,2,166,17
+iforest_p3,nab-aws,0.12280701754385964,0.7777777777777778,0.2121212121212121,0.09531827069302629,600.0,8759.999999999993,11351.999999999995,9,0,"window=12, train=70% chronological, persistence=3",7,2,50,17

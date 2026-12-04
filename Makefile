@@ -9,7 +9,7 @@ help: ## Show this help
 setup: ## First-time setup: venv, deps, .env, git hooks
 	python3 -m venv .venv
 	./.venv/bin/pip install --upgrade pip
-	./.venv/bin/pip install -e ".[dev]"
+	./.venv/bin/pip install -e ".[dev,ml]"
 	test -f .env || cp .env.example .env
 	./.venv/bin/pre-commit install
 	cd web && npm install
@@ -73,8 +73,15 @@ fmt: ## Auto-format everything
 web-build: ## Type-check and build the frontend (same as CI)
 	cd web && npm run build
 
-results: ## Regenerate every table and figure in the thesis (Week 31 target)
-	@echo "Not implemented until Week 10 -- ml/harness/evaluate.py owns this."
+data-nab: ## Download NAB realAWSCloudwatch + labels into ml/datasets/external/nab (gitignored)
+	rm -rf ml/datasets/external/nab
+	git clone --depth 1 --filter=blob:none --sparse https://github.com/numenta/NAB.git ml/datasets/external/nab
+	git -C ml/datasets/external/nab sparse-checkout set data/realAWSCloudwatch labels
 
-.PHONY: help setup verify hooks openapi up up-all down nuke api worker beat web migrate \
+results-nab: ## W10: threshold vs Isolation Forest on NAB -> docs/results/w10-nab-aws-baseline.*
+	./.venv/bin/python -m ml.experiments.w10_nab
+
+results: results-nab ## Regenerate every table and figure in the thesis (grows week by week)
+
+.PHONY: data-nab results-nab help setup verify hooks openapi up up-all down nuke api worker beat web migrate \
 	migration test lint fmt web-build results
