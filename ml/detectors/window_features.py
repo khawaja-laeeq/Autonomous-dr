@@ -28,18 +28,24 @@ class WindowVectorizer:
     signal mean/std/last, in the signal order fixed at `fit`, optionally
     followed by sin/cos-of-hour-of-day."""
 
-    def __init__(self, use_time_of_day: bool = False) -> None:
+    def __init__(
+        self, use_time_of_day: bool = False, signals: tuple[str, ...] | None = None
+    ) -> None:
+        """`signals` is the candidate signal list, `DETECTOR_SIGNALS` by
+        default. Only a dataset whose signals are not the canonical ones
+        (SMD's anonymised columns, `docs/notes/smd-design.md`) passes it."""
         self.signals: tuple[str, ...] = ()
+        self.candidates: tuple[str, ...] = tuple(signals) if signals else DETECTOR_SIGNALS
         self.train_mean: dict[str, float] = {}
         self.train_std: dict[str, float] = {}
         self.use_time_of_day = use_time_of_day
 
     def fit(self, X: list[MetricWindow]) -> None:
         """Freezes signal order and per-signal training mean/std from normal
-        windows only. Raises if none of `DETECTOR_SIGNALS` appear in `X`."""
+        windows only. Raises if none of the candidate signals appear in `X`."""
         present: list[str] = []
         for window in X:
-            for signal in DETECTOR_SIGNALS:
+            for signal in self.candidates:
                 if signal not in present and window.values.get(signal):
                     present.append(signal)
         if not present:

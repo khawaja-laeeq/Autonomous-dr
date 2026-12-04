@@ -243,11 +243,54 @@ def _iter_windows(
             )
 
 
+def _windows_from_rows(
+    directory: Path, resource_id: str, manifest: dict[str, Any]
+) -> list[MetricWindow]:
+    """Sliding `window_samples`-row windows over one resource's stored rows,
+    one window per row once enough rows exist -- the same shape the NAB
+    adapter writes to `windows.jsonl`, built at read time instead.
+
+    `model_construct` skips pydantic validation on purpose: the rows were
+    validated when the adapter wrote them, and at ~50k windows x 38 signals
+    per machine re-validating every float is most of the load time. Window
+    series share float objects with the parsed rows, which is what keeps one
+    machine's windows to a few hundred MB.
+    """
+    signals: list[str] = manifest["detector_signals"]
+    samples = int(manifest["window_samples"])
+    step = int(manifest["step_seconds"])
+    start = datetime.fromisoformat(manifest["start"])
+    text = (directory / "rows" / f"{resource_id}.csv").read_text(encoding="utf-8")
+    rows = [[float(v) for v in line.split(",")] for line in text.splitlines() if line]
+    columns = list(zip(*rows, strict=True)) if rows else []
+    tenant = str(manifest.get("tenant_id", "unknown"))
+    windows: list[MetricWindow] = []
+    for last in range(samples - 1, len(rows)):
+        first = last - samples + 1
+        windows.append(
+            MetricWindow.model_construct(
+                resource_id=resource_id,
+                tenant_id=tenant,
+                start=start + timedelta(seconds=step * first),
+                end=start + timedelta(seconds=step * last),
+                step_seconds=step,
+                values={s: list(columns[k][first : last + 1]) for k, s in enumerate(signals)},
+            )
+        )
+    return windows
+
+
 def load_windows_for_resource(
     dataset_version: str, resource_id: str, root: Path = DEFAULT_DATASET_ROOT
 ) -> list[MetricWindow]:
     """Chronological windows for one resource. Sorted explicitly rather than
-    trusting file order -- a future generator may interleave differently."""
+    trusting file order -- a future generator may interleave differently.
+
+    A manifest with `"window_source": "rows"` (SMD, `docs/notes/smd-design.md`)
+    has no `windows.jsonl`; its windows are built from `rows/<resource>.csv`."""
+    manifest = load_manifest(dataset_version, root)
+    if manifest.get("window_source") == "rows":
+        return _windows_from_rows(dataset_dir(dataset_version, root), resource_id, manifest)
     path = dataset_dir(dataset_version, root) / "windows.jsonl"
     windows = sorted(_iter_windows(path, resource_id), key=lambda w: w.end)
     if not windows:
@@ -349,6 +392,7 @@ def _score_resource(
     recover: timedelta = timedelta(0),
     split_mode: str = "time_based",
     retrain: RetrainPolicy | None = None,
+    fixed_train_windows: int | None = None,
 ) -> Roller | None:
     """Fit on this resource's normal train windows, score its test windows.
 
@@ -381,6 +425,13 @@ def _score_resource(
     if split_mode == "nab":
         train_slice, test_slice = nab_protocol_split(len(windows))
         val_windows: list[MetricWindow] = []
+    elif split_mode == "smd":
+        # The dataset's own train/test files (docs/notes/smd-design.md): the
+        # manifest records where train ends for each resource. No val slice.
+        if fixed_train_windows is None:
+            raise ValueError("split_mode 'smd' needs the manifest's train_windows")
+        train_slice, test_slice = slice(0, fixed_train_windows), slice(fixed_train_windows, None)
+        val_windows = []
     else:
         train_slice, val_slice, test_slice = time_based_split(len(windows))
         val_windows = [w for w in windows[val_slice] if _fault_at(w, intervals) is None]
@@ -552,6 +603,10 @@ def evaluate(
     policy = RETRAIN_POLICIES[retrain]
     result_name = detector_name if policy is None else f"{detector_name}+{retrain}"
     manifest = load_manifest(dataset_version, root)
+    if "detector_signals" in manifest and "signals" not in detector_kwargs:
+        # Non-canonical signals (SMD): every detector, and every refit, must
+        # read this list instead of DETECTOR_SIGNALS or it sees nothing.
+        detector_kwargs = {**detector_kwargs, "signals": tuple(manifest["detector_signals"])}
     intervals_by_resource = load_fault_intervals(dataset_version, root)
     recover = timedelta(minutes=float(manifest.get("schedule", {}).get("recover_minutes", 0.0)))
 
@@ -578,6 +633,7 @@ def evaluate(
                 recover=recover,
                 split_mode=split_mode,
                 retrain=policy,
+                fixed_train_windows=manifest.get("train_windows", {}).get(resource_id),
             )
 
     precision = tally.tp / (tally.tp + tally.fp) if (tally.tp + tally.fp) else 0.0
@@ -881,11 +937,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--split-mode",
-        choices=("time_based", "nab"),
+        choices=("time_based", "nab", "smd"),
         default="time_based",
         help="'time_based' (default) is ADR-0008's 70/15/15. 'nab' is the "
         "NAB probationary-period split (docs/notes/nab-design.md) -- only "
-        "for NAB-sourced datasets.",
+        "for NAB-sourced datasets. 'smd' is SMD's own train/test files "
+        "(docs/notes/smd-design.md).",
     )
     parser.add_argument(
         "--retrain",

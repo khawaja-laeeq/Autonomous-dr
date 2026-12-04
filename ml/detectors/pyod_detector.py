@@ -55,9 +55,10 @@ class PyodDetector(AnomalyDetector):
         self,
         consecutive_breaches_required: int = CONSECUTIVE_BREACHES_REQUIRED,
         use_time_of_day: bool = False,
+        signals: tuple[str, ...] | None = None,
     ) -> None:
         self._model = self._model_cls()
-        self._vectorizer = WindowVectorizer(use_time_of_day=use_time_of_day)
+        self._vectorizer = WindowVectorizer(use_time_of_day=use_time_of_day, signals=signals)
         self._consecutive_breaches = 0
         self._required = consecutive_breaches_required
         self._last_explain: dict[str, Any] = {}

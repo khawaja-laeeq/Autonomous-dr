@@ -92,8 +92,9 @@ class LSTMDetector(AnomalyDetector):
         self,
         consecutive_breaches_required: int = CONSECUTIVE_BREACHES_REQUIRED,
         use_scale_floor: bool = False,
+        signals: tuple[str, ...] | None = None,
     ) -> None:
-        self._vectorizer = WindowVectorizer(use_time_of_day=False)
+        self._vectorizer = WindowVectorizer(use_time_of_day=False, signals=signals)
         self._median: list[float] = []
         self._spread: list[float] = []
         self._model: _ForecastNet | None = None
@@ -331,8 +332,13 @@ class FloorScaledLSTMDetector(LSTMDetector):
 
     name = "lstm_v2"
 
-    def __init__(self, consecutive_breaches_required: int = CONSECUTIVE_BREACHES_REQUIRED) -> None:
+    def __init__(
+        self,
+        consecutive_breaches_required: int = CONSECUTIVE_BREACHES_REQUIRED,
+        signals: tuple[str, ...] | None = None,
+    ) -> None:
         super().__init__(
             consecutive_breaches_required=consecutive_breaches_required,
             use_scale_floor=True,
+            signals=signals,
         )

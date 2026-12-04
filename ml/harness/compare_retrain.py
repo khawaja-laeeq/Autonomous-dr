@@ -29,6 +29,8 @@ BASELINE = "threshold"
 
 def step_seconds(manifest: dict[str, Any]) -> int:
     """Spacing between consecutive windows of one resource."""
+    if "step_seconds" in manifest:
+        return int(manifest["step_seconds"])
     if "virtual_clock" in manifest:
         return int(manifest["virtual_clock"]["step_seconds"])
     steps = {int(f["step_seconds"]) for f in manifest["files_included"].values()}
@@ -125,8 +127,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dataset-version", required=True)
     parser.add_argument("--dataset-root", type=Path, default=DEFAULT_DATASET_ROOT)
-    parser.add_argument("--split-mode", choices=("time_based", "nab"), default="time_based")
+    parser.add_argument("--split-mode", choices=("time_based", "nab", "smd"), default="time_based")
     parser.add_argument("--detectors", nargs="+", default=list(DEFAULT_DETECTORS))
+    parser.add_argument(
+        "--static-only",
+        nargs="*",
+        default=[],
+        help="detectors run fit-once only, no +rolling row (a compute-budget "
+        "exclusion that must be pre-registered in the dataset's design note)",
+    )
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--json-out", type=Path, default=None)
     parser.add_argument("--render-from", type=Path, default=None)
@@ -141,7 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         results = []
         for name in args.detectors:
-            for mode in ("none", "rolling"):
+            modes = ("none",) if name in args.static_only else ("none", "rolling")
+            for mode in modes:
                 print(f"scoring {name} ({mode}) on {args.dataset_version} ...", flush=True)
                 result = evaluate(
                     name,
@@ -162,7 +172,9 @@ def main(argv: list[str] | None = None) -> int:
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
-        render(results, manifest, primary=args.split_mode == "nab"),
+        # Real, independently labelled datasets decide the rule; the simulator
+        # (time_based, v6) was pre-registered as an expected null.
+        render(results, manifest, primary=args.split_mode in ("nab", "smd")),
         encoding="utf-8",
         newline="\n",
     )
