@@ -21,7 +21,8 @@
       "test_windows": 46076,
       "episodes_detected": 15,
       "episode_detection_rate": 0.6521739130434783,
-      "delay_samples": 15
+      "delay_samples": 15,
+      "false_alarm_events": 304
     },
     "by_shape": {
       "cpu_percent": {
@@ -73,6 +74,7 @@
       "episodes_detected": 16,
       "episode_detection_rate": 0.6956521739130435,
       "delay_samples": 16,
+      "false_alarm_events": 264,
       "refits_nightly": 147,
       "refits_new_level": 7,
       "refits_deferred": 12
@@ -126,7 +128,8 @@
       "test_windows": 46076,
       "episodes_detected": 19,
       "episode_detection_rate": 0.8260869565217391,
-      "delay_samples": 19
+      "delay_samples": 19,
+      "false_alarm_events": 281
     },
     "by_shape": {
       "cpu_percent": {
@@ -178,6 +181,7 @@
       "episodes_detected": 20,
       "episode_detection_rate": 0.8695652173913043,
       "delay_samples": 20,
+      "false_alarm_events": 253,
       "refits_nightly": 145,
       "refits_new_level": 15,
       "refits_deferred": 12
@@ -231,7 +235,8 @@
       "test_windows": 46076,
       "episodes_detected": 21,
       "episode_detection_rate": 0.9130434782608695,
-      "delay_samples": 21
+      "delay_samples": 21,
+      "false_alarm_events": 483
     },
     "by_shape": {
       "cpu_percent": {
@@ -283,6 +288,7 @@
       "episodes_detected": 21,
       "episode_detection_rate": 0.9130434782608695,
       "delay_samples": 21,
+      "false_alarm_events": 430,
       "refits_nightly": 136,
       "refits_new_level": 46,
       "refits_deferred": 29
@@ -336,7 +342,8 @@
       "test_windows": 46076,
       "episodes_detected": 22,
       "episode_detection_rate": 0.9565217391304348,
-      "delay_samples": 22
+      "delay_samples": 22,
+      "false_alarm_events": 291
     },
     "by_shape": {
       "cpu_percent": {
@@ -388,6 +395,7 @@
       "episodes_detected": 21,
       "episode_detection_rate": 0.9130434782608695,
       "delay_samples": 21,
+      "false_alarm_events": 306,
       "refits_nightly": 143,
       "refits_new_level": 32,
       "refits_deferred": 24
@@ -441,7 +449,8 @@
       "test_windows": 46076,
       "episodes_detected": 19,
       "episode_detection_rate": 0.8260869565217391,
-      "delay_samples": 19
+      "delay_samples": 19,
+      "false_alarm_events": 141
     },
     "by_shape": {
       "cpu_percent": {
@@ -493,6 +502,7 @@
       "episodes_detected": 20,
       "episode_detection_rate": 0.8695652173913043,
       "delay_samples": 20,
+      "false_alarm_events": 270,
       "refits_nightly": 145,
       "refits_new_level": 7,
       "refits_deferred": 11
