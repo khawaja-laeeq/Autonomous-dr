@@ -141,3 +141,63 @@ def test_v2_restarts_after_an_alarm_so_it_does_not_stay_on() -> None:
     alarms = _alarms(v2, _windows(train[-11:] + stream))
     assert any(alarms[100:120])
     assert not any(alarms[150:])  # v1 would still be in alarm here
+
+
+# -- version 3 (docs/notes/cusum-v3-design.md) ----------------------------------
+
+from ml.detectors.cusum import CusumV3Detector, decision_interval, siegmund_arl  # noqa: E402
+
+
+def test_siegmund_matches_the_textbook_arl_for_h5() -> None:
+    """k = 0.5, h = 5: one-sided ARL ~930 (two-sided ~465), the textbook value."""
+    assert 880 < siegmund_arl(5.0) < 980
+
+
+def test_decision_interval_for_19_signals_at_20s_is_about_10() -> None:
+    assert 9.8 < decision_interval(19, 20) < 10.4
+    assert decision_interval(1, 20) < decision_interval(19, 20)
+
+
+def _many(n: int, signals: int, seed: int) -> list[MetricWindow]:
+    rng = random.Random(seed)
+    rows = [[rng.gauss(40.0, 10.0) for _ in range(signals)] for _ in range(n)]
+    names = [f"s{j:02d}" for j in range(signals)]
+    return [
+        MetricWindow(
+            resource_id="r1",
+            tenant_id="t1",
+            start=_T0 + timedelta(seconds=20 * (i - 11)),
+            end=_T0 + timedelta(seconds=20 * i),
+            step_seconds=20,
+            values={
+                name: [rows[r][j] for r in range(i - 11, i + 1)] for j, name in enumerate(names)
+            },
+        )
+        for i in range(11, n)
+    ]
+
+
+def _runs(alarms: list[bool]) -> int:
+    return sum(1 for i, a in enumerate(alarms) if a and (i == 0 or not alarms[i - 1]))
+
+
+def test_v3_keeps_false_alarms_near_the_daily_target_with_19_signals() -> None:
+    per_day = 86_400 // 20
+    names = tuple(f"s{j:02d}" for j in range(19))
+    train = _many(2 * per_day, 19, seed=20)
+    stream = _many(per_day, 19, seed=21)
+    v2, v3 = CusumV2Detector(signals=names), CusumV3Detector(signals=names)
+    v2.fit(train)
+    v3.fit(train)
+    assert _runs(_alarms(v2, stream)) > 30  # version 2's failure, reproduced
+    assert _runs(_alarms(v3, stream)) <= 5
+
+
+def test_v3_still_catches_the_simulator_small_step() -> None:
+    train = _noise(3000, seed=22)
+    stream = _noise(400, seed=23)
+    for i in range(200, 215):
+        stream[i] += 15.0
+    v3 = CusumV3Detector()
+    v3.fit(_windows(train))
+    assert any(_alarms(v3, _windows(train[-11:] + stream))[200:235])

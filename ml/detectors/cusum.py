@@ -19,6 +19,7 @@ export does that), so re-scoring never double-counts.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Any
 
@@ -101,7 +102,7 @@ class CusumDetector(AnomalyDetector):
         self._last_score = top_value
         self._last_explain = {
             "score": top_value,
-            "threshold": H,
+            "threshold": self.decision_threshold,
             "signal": top_signal,
             "direction": (
                 None
@@ -183,3 +184,46 @@ class CusumV2Detector(CusumDetector):
             self._high = dict.fromkeys(self._high, 0.0)
             self._low = dict.fromkeys(self._low, 0.0)
         return alarm
+
+
+#: Version 3's false-alarm target: one false signal per resource per day
+#: (docs/notes/cusum-v3-design.md section 1).
+TARGET_FALSE_SIGNALS_PER_DAY = 1.0
+#: Siegmund's correction term in b = h + 1.166.
+SIEGMUND_OFFSET = 1.166
+
+
+def siegmund_arl(h: float, k: float = K) -> float:
+    """In-control ARL of a one-sided CUSUM on standardised normal data
+    (Siegmund's approximation): (exp(2kb) - 2kb - 1) / (2k^2), b = h + 1.166."""
+    b = h + SIEGMUND_OFFSET
+    x = 2.0 * k * b
+    return (math.exp(x) - x - 1.0) / (2.0 * k * k)
+
+
+def decision_interval(signals: int, step_seconds: int, k: float = K) -> float:
+    """The h giving about TARGET_FALSE_SIGNALS_PER_DAY across `signals`
+    two-sided CUSUMs read every `step_seconds`, found by bisection."""
+    samples_per_day = 86_400 / step_seconds
+    needed = 2.0 * max(signals, 1) * samples_per_day / TARGET_FALSE_SIGNALS_PER_DAY
+    low, high = 0.0, 50.0
+    for _ in range(100):
+        mid = (low + high) / 2
+        if siegmund_arl(mid, k) < needed:
+            low = mid
+        else:
+            high = mid
+    return high
+
+
+@register("cusum_v3")
+class CusumV3Detector(CusumV2Detector):
+    """Version 3 -- `docs/notes/cusum-v3-design.md`: version 2 with h set at
+    fit time from a one-false-signal-per-day target for the number of
+    signals watched and the reading interval."""
+
+    name = "cusum_v3"
+
+    def fit(self, X: list[MetricWindow], X_val: list[MetricWindow] | None = None) -> None:
+        super().fit(X, X_val)
+        self.decision_threshold = decision_interval(len(self._median), X[0].step_seconds)
