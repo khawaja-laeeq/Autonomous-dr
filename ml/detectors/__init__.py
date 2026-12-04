@@ -47,3 +47,8 @@ with contextlib.suppress(ModuleNotFoundError):
 # (pinned to a CPU-only build, see pyproject.toml).
 with contextlib.suppress(ModuleNotFoundError):
     from ml.detectors import lstm  # noqa: F401
+
+# Same guard, for @register("ensemble") -- it builds iforest, lstm and
+# pyod_ecod, so it is only offered when all three are (docs/notes/ensemble-design.md).
+if {"iforest", "lstm", "pyod_ecod"} <= REGISTRY.keys():
+    from ml.detectors import ensemble  # noqa: F401
