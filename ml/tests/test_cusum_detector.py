@@ -201,3 +201,48 @@ def test_v3_still_catches_the_simulator_small_step() -> None:
     v3 = CusumV3Detector()
     v3.fit(_windows(train))
     assert any(_alarms(v3, _windows(train[-11:] + stream))[200:235])
+
+
+# -- version 4 (docs/notes/cusum-v4-design.md) ----------------------------------
+
+from ml.detectors.cusum import CusumV4Detector  # noqa: E402
+
+
+def _skewed(n: int, signals: int, seed: int) -> list[MetricWindow]:
+    """Log-normal (heavy right tail) signals -- what broke v3's normal theory."""
+    rng = random.Random(seed)
+    rows = [[rng.lognormvariate(3.0, 0.6) for _ in range(signals)] for _ in range(n)]
+    names = [f"s{j:02d}" for j in range(signals)]
+    return [
+        MetricWindow(
+            resource_id="r1",
+            tenant_id="t1",
+            start=_T0 + timedelta(seconds=20 * (i - 11)),
+            end=_T0 + timedelta(seconds=20 * i),
+            step_seconds=20,
+            values={
+                name: [rows[r][j] for r in range(i - 11, i + 1)] for j, name in enumerate(names)
+            },
+        )
+        for i in range(11, n)
+    ]
+
+
+def test_v4_beats_v3_on_heavy_tailed_data() -> None:
+    per_day = 86_400 // 20
+    names = tuple(f"s{j:02d}" for j in range(19))
+    train = _skewed(3 * per_day, 19, seed=30)
+    stream = _skewed(per_day, 19, seed=31)
+    v3, v4 = CusumV3Detector(signals=names), CusumV4Detector(signals=names)
+    v3.fit(train)
+    v4.fit(train)
+    assert v4.decision_threshold > v3.decision_threshold
+    assert _runs(_alarms(v4, stream)) < _runs(_alarms(v3, stream))
+    assert _runs(_alarms(v4, stream)) <= 5
+
+
+def test_v4_calibrated_h_is_on_the_grid() -> None:
+    v4 = CusumV4Detector()
+    v4.fit(_windows(_noise(3000, seed=32)))
+    assert v4.decision_threshold % 0.5 == 0
+    assert 0.5 <= v4.decision_threshold <= 200

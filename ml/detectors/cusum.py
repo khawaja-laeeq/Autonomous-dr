@@ -227,3 +227,70 @@ class CusumV3Detector(CusumV2Detector):
     def fit(self, X: list[MetricWindow], X_val: list[MetricWindow] | None = None) -> None:
         super().fit(X, X_val)
         self.decision_threshold = decision_interval(len(self._median), X[0].step_seconds)
+
+
+#: Version 4's calibration (docs/notes/cusum-v4-design.md section 1).
+CALIBRATION_FRACTION = 0.2
+H_GRID_STEP = 0.5
+H_GRID_MAX = 200.0
+
+
+@register("cusum_v4")
+class CusumV4Detector(CusumV2Detector):
+    """Version 4 -- `docs/notes/cusum-v4-design.md`: version 2 with h
+    calibrated on the last 20 % of the (normal) training data to at most one
+    separate alarm per day, the reference fitted on the first 80 %."""
+
+    name = "cusum_v4"
+
+    def fit(self, X: list[MetricWindow], X_val: list[MetricWindow] | None = None) -> None:
+        split = int(len(X) * (1 - CALIBRATION_FRACTION))
+        reference, calibration = X[:split], X[split:]
+        if not reference or len(calibration) < 2:
+            reference, calibration = X, X  # too little data to split
+        super().fit(reference, X_val)
+        z_rows = [self._z_row(window) for window in calibration]
+        days = (calibration[-1].end - calibration[0].end).total_seconds() / 86_400
+        allowed = max(days, 1e-9) * TARGET_FALSE_SIGNALS_PER_DAY
+        # Smallest grid h with <= `allowed` alarms. A higher h never yields more
+        # alarms in this replay, so bisection over the grid finds the same
+        # value a full scan of the 0.5..200 grid would.
+        low, high = 1, int(H_GRID_MAX / H_GRID_STEP)
+        while low < high:
+            mid = (low + high) // 2
+            if self._replay_alarms(z_rows, mid * H_GRID_STEP) <= allowed:
+                high = mid
+            else:
+                low = mid + 1
+        self.decision_threshold = low * H_GRID_STEP
+        self._high = dict.fromkeys(self._median, 0.0)
+        self._low = dict.fromkeys(self._median, 0.0)
+        self._consecutive_breaches = 0
+        self._last_end = None
+
+    def _z_row(self, window: MetricWindow) -> dict[str, float]:
+        row: dict[str, float] = {}
+        for signal in self._median:
+            series = window.values.get(signal)
+            if series:
+                median, sigma = self._reference(signal, window)
+                row[signal] = (series[-1] - median) / sigma
+        return row
+
+    def _replay_alarms(self, z_rows: list[dict[str, float]], h: float) -> int:
+        """Separate alarms the version-2 rules would raise on `z_rows` at h."""
+        high = dict.fromkeys(self._median, 0.0)
+        low = dict.fromkeys(self._median, 0.0)
+        streak = alarms = 0
+        for row in z_rows:
+            top = 0.0
+            for signal, z in row.items():
+                high[signal] = max(0.0, high[signal] + z - K)
+                low[signal] = max(0.0, low[signal] - z - K)
+                top = max(top, high[signal], low[signal])
+            streak = streak + 1 if top > h else 0
+            if streak == self._required:
+                alarms += 1
+                high = dict.fromkeys(high, 0.0)
+                low = dict.fromkeys(low, 0.0)
+        return alarms
