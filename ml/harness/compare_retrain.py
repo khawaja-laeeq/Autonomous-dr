@@ -101,13 +101,14 @@ def render(
         "",
         "| Detector | Caught / total | False alarms / day | Separate false alarms "
         "/ resource-day | Precision | Recall | F1 | Delay p50 "
-        "| Refits (nightly / new level / deferred) |",
+        "| Refits (nightly / new level / deferred [/ escalated]) |",
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in results:
         refits = (
             f"{int(r.extra['refits_nightly'])} / {int(r.extra['refits_new_level'])} / "
             f"{int(r.extra['refits_deferred'])}"
+            + (f" / {int(r.extra['escalations'])}" if "escalations" in r.extra else "")
             if "refits_nightly" in r.extra
             else "-"
         )
@@ -169,6 +170,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json-out", type=Path, default=None)
     parser.add_argument("--render-from", type=Path, default=None)
     parser.add_argument(
+        "--modes",
+        nargs="+",
+        default=["none", "rolling"],
+        help="retrain policies to run per detector (keys of RETRAIN_POLICIES)",
+    )
+    parser.add_argument(
         "--save-predictions",
         action="store_true",
         help="also write predictions-<row>.jsonl per result row (diagnosis only)",
@@ -184,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         results = []
         for name in args.detectors:
-            modes = ("none",) if name in args.static_only else ("none", "rolling")
+            modes = ("none",) if name in args.static_only else tuple(args.modes)
             for mode in modes:
                 print(f"scoring {name} ({mode}) on {args.dataset_version} ...", flush=True)
                 result = evaluate(

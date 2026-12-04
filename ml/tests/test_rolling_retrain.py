@@ -20,7 +20,7 @@ from core.interfaces.anomaly_detector import AnomalyDetector
 from core.models.domain import MetricWindow
 from ml.detectors import REGISTRY
 from ml.harness.evaluate import FaultInterval, _score_resource, _Tally
-from ml.harness.rolling import BATCH_CONTEXT, ROLLING, RetrainPolicy, Roller
+from ml.harness.rolling import BATCH_CONTEXT, ROLLING, ROLLING_GUARDED, RetrainPolicy, Roller
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 _STEP = timedelta(minutes=5)
@@ -34,8 +34,11 @@ class _LevelStub(AnomalyDetector):
 
     name = _STUB
 
-    def __init__(self, required: int = 1, signal: str = "cpu_percent") -> None:
+    def __init__(
+        self, required: int = 1, signal: str = "cpu_percent", tolerance: float = 5.0
+    ) -> None:
         super().__init__()
+        self._tolerance = tolerance
         self._required = required
         self._signal = signal
         self._center = 0.0
@@ -55,7 +58,7 @@ class _LevelStub(AnomalyDetector):
         return {}
 
     def is_anomaly(self, window: MetricWindow) -> bool:
-        breach = self.score(window) > 5
+        breach = self.score(window) > self._tolerance
         self._consecutive_breaches = self._consecutive_breaches + 1 if breach else 0
         return self._consecutive_breaches >= self._required
 
@@ -306,3 +309,86 @@ def test_a_long_false_alarm_counts_as_one_event_but_many_windows() -> None:
     _score_resource(_STUB, _series(levels), [], tally, {}, split_mode="nab")
     assert tally.fp == 32
     assert tally.false_alarm_events == 3
+
+
+# -- drift guardrails (docs/notes/drift-guardrails-design.md) ---------------
+#
+# Anchor: 30 +/- 1, IQR 2, so the drift limit is 3 x 2 = 6 from 30. The stub
+# flags anything more than 1.5 from its current training median, so every
+# step below is visible to it.
+
+_DRIFT_LIMIT = 6.0
+
+
+def _anchored(after: list[float], normal_days: float = 1.5) -> list[MetricWindow]:
+    """`normal_days` of clean 30 +/- 1, then `after`. The initial training
+    slice (first 15%) must fall inside the clean part, or the anchor itself
+    is polluted -- the "learned a bad normal on day one" case, which the
+    guardrails cannot fix and onboarding history is for."""
+    total = int(normal_days * _PER_DAY) + len(after)
+    assert int(total * 0.15) <= int(normal_days * _PER_DAY), "anchor would include the attack"
+    return _series(_wobble(30, int(normal_days * _PER_DAY)) + after, signal="request_rate")
+
+
+def _steps(levels: list[float], hold: timedelta) -> list[float]:
+    per_step = int(hold / _STEP)
+    return [v for level in levels for v in _wobble(level, per_step)]
+
+
+def _guarded(windows: list[MetricWindow], policy: RetrainPolicy = ROLLING_GUARDED) -> Roller:
+    roller, _ = _run(windows, policy=policy, signal="request_rate", tolerance=1.5)
+    return roller
+
+
+def _max_accepted_drift(roller: Roller) -> float:
+    return max((abs(c["request_rate"] - 30) for _, c in roller.accepted_levels), default=0.0)
+
+
+def test_a_single_shift_within_the_limit_is_accepted_once() -> None:
+    roller = _guarded(_anchored(_wobble(34, _PER_DAY)))
+    assert roller.counts.new_level == 1
+    assert roller.counts.escalated == 0
+
+
+def test_a_single_shift_past_the_limit_is_escalated_not_accepted() -> None:
+    roller = _guarded(_anchored(_wobble(50, _PER_DAY)))
+    assert roller.counts.new_level == 0
+    assert roller.counts.escalated == 1
+
+
+def test_staircase_attack_is_stopped_at_the_drift_limit() -> None:
+    """+4 every 30 h (spaced past the 24 h rate limit, so only the drift cap
+    can stop it): 34 is accepted, 38 is past 30 + 6 and must be escalated."""
+    roller = _guarded(_anchored(_steps([34, 38, 42, 46], timedelta(hours=30))))
+    assert roller.counts.new_level >= 1
+    assert roller.counts.escalated >= 1
+    assert _max_accepted_drift(roller) <= _DRIFT_LIMIT
+
+
+def test_slow_ramp_for_a_month_is_never_accepted_past_the_limit() -> None:
+    ramp = [30.0 + day + (i % 2 * 2 - 1) for day in range(30) for i in range(_PER_DAY)]
+    roller = _guarded(_anchored(ramp, normal_days=6))
+    assert roller.counts.escalated >= 1
+    assert _max_accepted_drift(roller) <= _DRIFT_LIMIT
+
+
+def test_without_guardrails_the_same_ramp_drifts_far_past_the_limit() -> None:
+    """Version 1's hole, pinned so the guardrail tests above mean something."""
+    ramp = [30.0 + day + (i % 2 * 2 - 1) for day in range(30) for i in range(_PER_DAY)]
+    roller, _ = _run(
+        _anchored(ramp, normal_days=6), policy=ROLLING, signal="request_rate", tolerance=1.5
+    )
+    assert _max_accepted_drift(roller) > 3 * _DRIFT_LIMIT
+
+
+def test_two_shifts_within_24_hours_escalate_the_second() -> None:
+    roller = _guarded(_anchored(_steps([33, 36], timedelta(hours=6))))
+    assert roller.counts.new_level == 1
+    assert roller.counts.escalated == 1
+
+
+def test_bank_mode_never_accepts_anything() -> None:
+    bank = replace(ROLLING_GUARDED, auto_accept=False)
+    roller = _guarded(_anchored(_wobble(33, _PER_DAY)), policy=bank)
+    assert roller.counts.new_level == 0
+    assert roller.counts.escalated >= 1

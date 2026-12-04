@@ -58,10 +58,20 @@ class RetrainPolicy:
     level_edge: timedelta = timedelta(minutes=30)
     level_shift_ratio: float = 1.0
     hard_limit_percent: float = 95.0
+    #: Drift guardrails (`docs/notes/drift-guardrails-design.md`). `None` /
+    #: `True` reproduce version 1 exactly.
+    #: Max |new level - anchor| per signal, in anchor IQRs; None = no cap.
+    drift_limit_iqr: float | None = None
+    #: Min time between two accepted levels; None = no limit.
+    accept_cooldown: timedelta | None = None
+    #: False = "bank mode": never accept a level automatically.
+    auto_accept: bool = True
 
 
 #: The policy the design note pre-registers. `--retrain rolling` means this.
 ROLLING = RetrainPolicy()
+#: Version 2 of rule 5, `docs/notes/drift-guardrails-design.md` section 2.
+ROLLING_GUARDED = RetrainPolicy(drift_limit_iqr=3.0, accept_cooldown=timedelta(hours=24))
 
 
 @dataclass
@@ -69,6 +79,8 @@ class RetrainCounts:
     nightly: int = 0
     new_level: int = 0
     deferred: int = 0
+    #: Qualifying new levels refused by a guardrail (one per alarm run).
+    escalated: int = 0
 
 
 def _percentile(data: list[float], q: float) -> float:
@@ -97,6 +109,7 @@ class LevelProfile:
 
     spread: dict[str, float]
     minimum: dict[str, float]
+    center: dict[str, float]
 
     @classmethod
     def of(cls, windows: list[MetricWindow]) -> LevelProfile:
@@ -107,7 +120,25 @@ class LevelProfile:
         return cls(
             spread={s: _iqr(v) for s, v in series.items()},
             minimum={s: min(v) for s, v in series.items()},
+            center={s: statistics.median(v) for s, v in series.items()},
         )
+
+
+def within_drift_limit(windows: list[MetricWindow], anchor: LevelProfile, limit_iqr: float) -> bool:
+    """Every signal's median level over `windows` is within `limit_iqr`
+    anchor IQRs of the anchor's median. A signal the anchor never saw fails."""
+    series: dict[str, list[float]] = {}
+    for window in windows:
+        for signal, level in window_level(window).items():
+            series.setdefault(signal, []).append(level)
+    for signal, values in series.items():
+        if signal not in anchor.center:
+            return False
+        if abs(statistics.median(values) - anchor.center[signal]) > (
+            limit_iqr * anchor.spread[signal]
+        ):
+            return False
+    return True
 
 
 def accepts_new_level(
@@ -187,6 +218,13 @@ class Roller:
         self._flagged: list[bool] = []
         self._accepted: set[int] = set()
         self._profile = LevelProfile.of(base_train)
+        #: The approved normal (drift guardrails, section 2.1). Never moved by
+        #: a refit; in the harness there is no human to move it at all.
+        self._anchor = self._profile
+        self._last_accept: datetime | None = None
+        self._escalation_open = False
+        #: Every accepted level: (time, per-signal median), for tests/diagnosis.
+        self.accepted_levels: list[tuple[datetime, dict[str, float]]] = []
         self._next_nightly: datetime | None = (
             test_windows[0].end + policy.every if test_windows else None
         )
@@ -240,7 +278,10 @@ class Roller:
         while self._recent and self._test[self._recent[0][0]].end <= horizon:
             _, was_flagged = self._recent.popleft()
             self._recent_flagged -= was_flagged
-        if not predicted or self._level_refit_pending:
+        if not predicted:
+            self._escalation_open = False  # the alarm run ended
+            return
+        if self._level_refit_pending:
             return
         # Rule 5 needs a full level_window scored by the *current* model.
         if self._test[self._since_refit].end > horizon:
@@ -252,11 +293,34 @@ class Roller:
             # The new level starts at its first alarm; up to 10% of the
             # lookback may still be unflagged windows from the old level.
             flagged = [i for i, was_flagged in self._recent if was_flagged]
+            new_level = [self._test[i] for i in flagged]
+            if not self._guardrails_allow(new_level, window.end):
+                if not self._escalation_open:
+                    self.counts.escalated += 1
+                    self._escalation_open = True
+                return
             self._accepted.update(flagged)
             self._regime_start = flagged[0]
             self._level_refit_pending = True
+            self._last_accept = window.end
+            self.accepted_levels.append((window.end, LevelProfile.of(new_level).center))
 
     # -- internals -------------------------------------------------------------
+
+    def _guardrails_allow(self, new_level: list[MetricWindow], now: datetime) -> bool:
+        """`docs/notes/drift-guardrails-design.md` section 2, items 2-4."""
+        policy = self._policy
+        if not policy.auto_accept:
+            return False
+        if (
+            policy.accept_cooldown is not None
+            and self._last_accept is not None
+            and now - self._last_accept < policy.accept_cooldown
+        ):
+            return False
+        return policy.drift_limit_iqr is None or within_drift_limit(
+            new_level, self._anchor, policy.drift_limit_iqr
+        )
 
     def _advance_nightly(self, now: datetime) -> None:
         if self._next_nightly is None or self._deferring:

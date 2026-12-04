@@ -71,13 +71,18 @@ from typing import IO, Any
 
 from core.models.domain import MetricWindow
 from ml.detectors import build
-from ml.harness.rolling import ROLLING, RetrainPolicy, Roller
+from ml.harness.rolling import ROLLING, ROLLING_GUARDED, RetrainPolicy, Roller
 
 DEFAULT_DATASET_ROOT = Path("ml/datasets")
 
 #: `--retrain` choices. `none` is the static, fit-once harness every existing
 #: result was produced with; `rolling` is `docs/notes/rolling-retrain-design.md`.
-RETRAIN_POLICIES: dict[str, RetrainPolicy | None] = {"none": None, "rolling": ROLLING}
+RETRAIN_POLICIES: dict[str, RetrainPolicy | None] = {
+    "none": None,
+    "rolling": ROLLING,
+    # docs/notes/drift-guardrails-design.md
+    "rolling_guarded": ROLLING_GUARDED,
+}
 
 
 @dataclass(frozen=True)
@@ -380,6 +385,7 @@ class _Tally:
     refits_nightly: int = 0
     refits_new_level: int = 0
     refits_deferred: int = 0
+    escalations: int = 0
     #: Separate false alarms: runs of consecutive false-positive windows.
     false_alarm_events: int = 0
 
@@ -577,6 +583,7 @@ def _score_resource(
         tally.refits_nightly += roller.counts.nightly
         tally.refits_new_level += roller.counts.new_level
         tally.refits_deferred += roller.counts.deferred
+        tally.escalations += roller.counts.escalated
     return roller
 
 
@@ -670,6 +677,7 @@ def evaluate(
         extra["refits_nightly"] = tally.refits_nightly
         extra["refits_new_level"] = tally.refits_new_level
         extra["refits_deferred"] = tally.refits_deferred
+        extra["escalations"] = tally.escalations
 
     return EvalResult(
         detector=result_name,
@@ -961,7 +969,8 @@ def main(argv: list[str] | None = None) -> int:
         default="none",
         help="'none' (default) fits once, as every existing result did. "
         "'rolling' is docs/notes/rolling-retrain-design.md: nightly refits on "
-        "all history plus the settled-new-level rule.",
+        "all history plus the settled-new-level rule. 'rolling_guarded' adds "
+        "docs/notes/drift-guardrails-design.md's anchor, drift cap and rate limit.",
     )
     args = parser.parse_args(argv)
     if args.out is None:
