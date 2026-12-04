@@ -32,3 +32,4 @@ artefact, and the viva committee will ask about the decisions you reversed.
 | [0010](0010-geopolitical-risk-policy-bounded.md) | Geopolitical risk is policy-bounded, not an autonomous trigger | Proposed |
 | [0011](0011-utility-formula-contract.md) | One fixed contract for the utility formula | Proposed |
 | [0012](0012-heterogeneous-detectors-per-node.md) | Heterogeneous detectors per monitor node | Proposed |
+| [0013](0013-promote-reserve-signals-to-detector-inputs.md) | Promote the five reserve signals to detector inputs | Proposed |
