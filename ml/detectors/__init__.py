@@ -56,3 +56,8 @@ with contextlib.suppress(ModuleNotFoundError):
 # pyod_ecod, so it is only offered when all three are (docs/notes/ensemble-design.md).
 if {"iforest", "lstm", "pyod_ecod"} <= REGISTRY.keys():
     from ml.detectors import ensemble  # noqa: F401
+
+# The latest-reading gate (docs/notes/echo-gate-design.md) registers a gated
+# variant only for each wrapped detector that is available, so it is safe to
+# import unconditionally after everything above.
+from ml.detectors import gated  # noqa: E402, F401
