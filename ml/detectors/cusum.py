@@ -1,0 +1,127 @@
+"""Two-sided tabular CUSUM -- `docs/notes/cusum-design.md` is the design.
+
+Catches small, persistent shifts that no single window shows: each window's
+newest reading is standardised against the training (anchor) median and
+robust scale, and the per-signal sums
+
+    S+ = max(0, S+ + z - k)        S- = max(0, S- - z - k)
+
+grow while the signal sits off its reference. k = 0.5 and h = 5 are the
+textbook values (Page 1954; Montgomery, Introduction to Statistical Quality
+Control). Score = the largest sum across signals; a breach is score > h, and
+an alarm needs 3 consecutive breaches, like every other detector.
+
+Stateful by nature, so there is no `score_batch`: the harness scores it one
+window at a time. `score()` advances the sums once per window and returns the
+cached value if the same window is scored again (the harness's prediction
+export does that), so re-scoring never double-counts.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from core.interfaces.anomaly_detector import AnomalyDetector
+from core.models.domain import MetricWindow
+from core.signals import DETECTOR_SIGNALS
+from ml.detectors import register
+from ml.detectors.threshold import CONSECUTIVE_BREACHES_REQUIRED, _percentile
+
+#: Locked by the design note, section 2.
+K = 0.5
+H = 5.0
+#: IQR of a standard normal distribution, to turn an IQR into a sigma.
+IQR_TO_SIGMA = 1.349
+
+
+@register("cusum")
+class CusumDetector(AnomalyDetector):
+    name = "cusum"
+    requires_training = True
+    decision_threshold: float = H
+
+    def __init__(self, signals: tuple[str, ...] | None = None) -> None:
+        self._candidates: tuple[str, ...] = tuple(signals) if signals else DETECTOR_SIGNALS
+        self._median: dict[str, float] = {}
+        self._sigma: dict[str, float] = {}
+        self._high: dict[str, float] = {}
+        self._low: dict[str, float] = {}
+        self._consecutive_breaches = 0
+        self._required = CONSECUTIVE_BREACHES_REQUIRED
+        self._last_end: datetime | None = None
+        self._last_score = 0.0
+        self._last_explain: dict[str, Any] = {}
+
+    def fit(self, X: list[MetricWindow], X_val: list[MetricWindow] | None = None) -> None:
+        if not X:
+            raise ValueError("need at least 1 training window")
+        samples: dict[str, list[float]] = {}
+        for window in X:
+            for signal in self._candidates:
+                series = window.values.get(signal)
+                if series:
+                    samples.setdefault(signal, []).extend(series)
+        if not samples:
+            raise ValueError("training windows carry no detector signals")
+        self._median = {s: _percentile(v, 50) for s, v in samples.items()}
+        self._sigma = {}
+        for signal, values in samples.items():
+            iqr = _percentile(values, 75) - _percentile(values, 25)
+            if iqr > 0:
+                sigma = iqr / IQR_TO_SIGMA
+            else:
+                magnitude = abs(self._median[signal])
+                sigma = magnitude if magnitude > 0 else 1.0
+            self._sigma[signal] = sigma
+        self._high = dict.fromkeys(self._median, 0.0)
+        self._low = dict.fromkeys(self._median, 0.0)
+        self._consecutive_breaches = 0
+        self._last_end = None
+        self._last_score = 0.0
+
+    def score(self, window: MetricWindow) -> float:
+        if not self._median:
+            raise RuntimeError("fit() must be called before score()")
+        if self._last_end is not None and window.end == self._last_end:
+            return self._last_score  # same window again: never double-count
+        top_signal, top_value = None, 0.0
+        for signal, median in self._median.items():
+            series = window.values.get(signal)
+            if not series:
+                continue  # absent is null, not zero: the sums just wait
+            z = (series[-1] - median) / self._sigma[signal]
+            self._high[signal] = max(0.0, self._high[signal] + z - K)
+            self._low[signal] = max(0.0, self._low[signal] - z - K)
+            value = max(self._high[signal], self._low[signal])
+            if value > top_value:
+                top_signal, top_value = signal, value
+        self._last_end = window.end
+        self._last_score = top_value
+        self._last_explain = {
+            "score": top_value,
+            "threshold": H,
+            "signal": top_signal,
+            "direction": (
+                None
+                if top_signal is None
+                else ("up" if self._high[top_signal] >= self._low[top_signal] else "down")
+            ),
+        }
+        return top_value
+
+    def is_breach(self, score: float) -> bool:
+        breach = score > self.decision_threshold
+        self._consecutive_breaches = self._consecutive_breaches + 1 if breach else 0
+        return self._consecutive_breaches >= self._required
+
+    def is_anomaly(self, window: MetricWindow) -> bool:
+        return self.is_breach(self.score(window))
+
+    def explain(self) -> dict[str, Any]:
+        return dict(self._last_explain)
+
+    def reset(self) -> None:
+        """Hysteresis only, like every detector. The sums are evidence of
+        drift from the anchor, not hysteresis, so they are kept."""
+        self._consecutive_breaches = 0

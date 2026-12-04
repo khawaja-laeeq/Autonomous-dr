@@ -25,9 +25,13 @@ def build(name: str, **kwargs: object) -> AnomalyDetector:
     return REGISTRY[name](**kwargs)  # type: ignore[call-arg, arg-type]
 
 
-# Imported for its @register("threshold") side effect, after REGISTRY/register
-# exist above -- threshold.py imports `register` back from this module.
-from ml.detectors import threshold  # noqa: E402, F401
+# Imported for their @register side effects, after REGISTRY/register exist
+# above -- both import `register` back from this module. Pure Python, so no
+# import guard: "threshold", and "cusum" (docs/notes/cusum-design.md).
+from ml.detectors import (  # noqa: E402
+    cusum,  # noqa: F401
+    threshold,  # noqa: F401
+)
 
 # Same, for @register("iforest") -- but guarded, because iforest.py needs
 # numpy and scikit-learn from the `ml` extra (pyproject.toml) and this module
