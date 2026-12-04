@@ -342,3 +342,51 @@ class FloorScaledLSTMDetector(LSTMDetector):
             use_scale_floor=True,
             signals=signals,
         )
+
+
+@register("lstm_v2_hold")
+class HoldContextLSTMDetector(FloorScaledLSTMDetector):
+    """`lstm_v2` whose forecast context only takes non-breaching windows
+    (`docs/notes/per-model-alarm-fixes-design.md`, fix A).
+
+    A window whose score is above the cut-off does not enter the context, so
+    during a fault the model keeps forecasting from the last normal windows
+    and its error stays high instead of fading once the fault fills its
+    history. The first `HISTORY_LENGTH` windows (warm-up) always enter.
+    Sequential by nature: `score_batch` runs one forecast per window.
+    """
+
+    name = "lstm_v2_hold"
+
+    def _forecast_error(self, context: list[list[float]], vector: list[float]) -> float:
+        inputs = torch.tensor([context[-HISTORY_LENGTH:]], dtype=torch.float32)
+        targets = torch.tensor([vector], dtype=torch.float32)
+        return self._mse_batch(inputs, targets)[0]
+
+    def _step(self, context: list[list[float]], vector: list[float]) -> float:
+        if len(context) < HISTORY_LENGTH:
+            context.append(vector)
+            return 0.0
+        value = self._forecast_error(context, vector)
+        if value <= self.decision_threshold:
+            context.append(vector)
+            del context[: len(context) - HISTORY_LENGTH]
+        return value
+
+    def score(self, window: MetricWindow) -> float:
+        if not self._fitted:
+            raise RuntimeError("fit() must be called before score()")
+        value = self._step(self._history, self._scaled_vector(window))
+        self._last_explain = self._build_explain(value)
+        return value
+
+    def score_batch(self, windows: list[MetricWindow]) -> list[float]:
+        """Self-contained like the base `score_batch`: its own context, built
+        from `windows` alone, so it never disturbs `score()`'s history."""
+        if not self._fitted:
+            raise RuntimeError("fit() must be called before score_batch()")
+        context: list[list[float]] = []
+        scores = [self._step(context, self._scaled_vector(w)) for w in windows]
+        if scores:
+            self._last_explain = self._build_explain(scores[-1])
+        return scores
