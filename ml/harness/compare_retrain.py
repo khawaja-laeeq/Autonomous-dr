@@ -61,6 +61,8 @@ def verdict(
     """Some candidate row beats static `threshold` on both F1 and false alarms
     per day -- the rule every design note here pre-registers."""
     by_name = {r.detector: r for r in results}
+    if BASELINE not in by_name:
+        return False, [f"- static `{BASELINE}` was not part of this run; no verdict"]
     base = by_name[BASELINE]
     base_fa = false_alarms_per_day(base, step_s)
     passed = False
