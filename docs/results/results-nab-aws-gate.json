@@ -1,0 +1,450 @@
+[
+  {
+    "detector": "iforest+rolling",
+    "dataset_version": "nab-aws",
+    "precision": 0.30328685258964144,
+    "recall": 0.2462596037201779,
+    "f1": 0.27181432715911624,
+    "false_positive_rate": 0.06802820325796256,
+    "detection_delay_p50_s": 28950.0,
+    "detection_delay_p95_s": 42555.000000000015,
+    "detection_delay_p99_s": 55550.99999999998,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 1218,
+      "false_positives": 2798,
+      "true_negatives": 38332,
+      "false_negatives": 3728,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 20,
+      "episode_detection_rate": 0.8695652173913043,
+      "delay_samples": 20,
+      "false_alarm_events": 253,
+      "refits_nightly": 145,
+      "refits_new_level": 15,
+      "refits_deferred": 12,
+      "escalations": 0
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 15.0,
+        "detection_rate": 0.9375,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 46829.999999999985,
+        "delay_p99_s": 56405.99999999999
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 3.0,
+        "detection_rate": 0.6,
+        "delay_p50_s": 13500.0,
+        "delay_p95_s": 21060.0,
+        "delay_p99_s": 21732.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 2.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 25200.0,
+        "delay_p95_s": 27360.0,
+        "delay_p99_s": 27552.0
+      }
+    }
+  },
+  {
+    "detector": "iforest_gated+rolling",
+    "dataset_version": "nab-aws",
+    "precision": 0.4357864357864358,
+    "recall": 0.12211888394662354,
+    "f1": 0.19077700568540745,
+    "false_positive_rate": 0.01901288597131048,
+    "detection_delay_p50_s": 30600.0,
+    "detection_delay_p95_s": 61170.0,
+    "detection_delay_p99_s": 61674.0,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 604,
+      "false_positives": 782,
+      "true_negatives": 40348,
+      "false_negatives": 4342,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 15,
+      "episode_detection_rate": 0.6521739130434783,
+      "delay_samples": 15,
+      "false_alarm_events": 150,
+      "refits_nightly": 147,
+      "refits_new_level": 6,
+      "refits_deferred": 5,
+      "escalations": 0
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 11.0,
+        "detection_rate": 0.6875,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 47700.0,
+        "delay_p99_s": 58980.000000000015
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 3.0,
+        "detection_rate": 0.6,
+        "delay_p50_s": 21900.0,
+        "delay_p95_s": 57000.0,
+        "delay_p99_s": 60120.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 1.0,
+        "detection_rate": 0.5,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 30600.0,
+        "delay_p99_s": 30600.0
+      }
+    }
+  },
+  {
+    "detector": "pyod_ecod+rolling",
+    "dataset_version": "nab-aws",
+    "precision": 0.3227491961414791,
+    "recall": 0.1623534169025475,
+    "f1": 0.21603443637341943,
+    "false_positive_rate": 0.04096766350595672,
+    "detection_delay_p50_s": 28950.0,
+    "detection_delay_p95_s": 59505.0,
+    "detection_delay_p99_s": 61101.0,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 803,
+      "false_positives": 1685,
+      "true_negatives": 39445,
+      "false_negatives": 4143,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 20,
+      "episode_detection_rate": 0.8695652173913043,
+      "delay_samples": 20,
+      "false_alarm_events": 270,
+      "refits_nightly": 145,
+      "refits_new_level": 7,
+      "refits_deferred": 11,
+      "escalations": 0
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 15.0,
+        "detection_rate": 0.9375,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 60030.0,
+        "delay_p99_s": 61206.0
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 3.0,
+        "detection_rate": 0.6,
+        "delay_p50_s": 15300.0,
+        "delay_p95_s": 21510.0,
+        "delay_p99_s": 22062.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 2.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 25200.0,
+        "delay_p95_s": 27360.0,
+        "delay_p99_s": 27552.0
+      }
+    }
+  },
+  {
+    "detector": "pyod_ecod_gated+rolling",
+    "dataset_version": "nab-aws",
+    "precision": 0.43527367506516074,
+    "recall": 0.10129397492923575,
+    "f1": 0.16434311956700015,
+    "false_positive_rate": 0.015803549720398737,
+    "detection_delay_p50_s": 30450.0,
+    "detection_delay_p95_s": 61215.0,
+    "detection_delay_p99_s": 61683.0,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 501,
+      "false_positives": 650,
+      "true_negatives": 40480,
+      "false_negatives": 4445,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 14,
+      "episode_detection_rate": 0.6086956521739131,
+      "delay_samples": 14,
+      "false_alarm_events": 140,
+      "refits_nightly": 146,
+      "refits_new_level": 3,
+      "refits_deferred": 7,
+      "escalations": 0
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 10.0,
+        "detection_rate": 0.625,
+        "delay_p50_s": 30450.0,
+        "delay_p95_s": 47894.99999999997,
+        "delay_p99_s": 59019.0
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 3.0,
+        "detection_rate": 0.6,
+        "delay_p50_s": 22200.0,
+        "delay_p95_s": 57030.0,
+        "delay_p99_s": 60126.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 1.0,
+        "detection_rate": 0.5,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 30600.0,
+        "delay_p99_s": 30600.0
+      }
+    }
+  },
+  {
+    "detector": "lstm_v2+rolling",
+    "dataset_version": "nab-aws",
+    "precision": 0.19408795962509012,
+    "recall": 0.27213910230489285,
+    "f1": 0.22658025418735797,
+    "false_positive_rate": 0.13588621444201313,
+    "detection_delay_p50_s": 21900.0,
+    "detection_delay_p95_s": 33600.0,
+    "detection_delay_p99_s": 53760.000000000015,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 1346,
+      "false_positives": 5589,
+      "true_negatives": 35541,
+      "false_negatives": 3600,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 21,
+      "episode_detection_rate": 0.9130434782608695,
+      "delay_samples": 21,
+      "false_alarm_events": 306,
+      "refits_nightly": 143,
+      "refits_new_level": 32,
+      "refits_deferred": 24,
+      "escalations": 0
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 14.0,
+        "detection_rate": 0.875,
+        "delay_p50_s": 28200.0,
+        "delay_p95_s": 42419.99999999999,
+        "delay_p99_s": 55523.999999999985
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 5.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 13500.0,
+        "delay_p95_s": 20340.0,
+        "delay_p99_s": 21588.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 2.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 30300.0,
+        "delay_p95_s": 30300.0,
+        "delay_p99_s": 30300.0
+      }
+    }
+  },
+  {
+    "detector": "lstm_v2_gated+rolling",
+    "dataset_version": "nab-aws",
+    "precision": 0.3078842315369261,
+    "recall": 0.12474727052163365,
+    "f1": 0.17755395683453237,
+    "false_positive_rate": 0.0337223437879893,
+    "detection_delay_p50_s": 30600.0,
+    "detection_delay_p95_s": 61260.0,
+    "detection_delay_p99_s": 61692.0,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 617,
+      "false_positives": 1387,
+      "true_negatives": 39743,
+      "false_negatives": 4329,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 13,
+      "episode_detection_rate": 0.5652173913043478,
+      "delay_samples": 13,
+      "false_alarm_events": 210,
+      "refits_nightly": 147,
+      "refits_new_level": 6,
+      "refits_deferred": 7,
+      "escalations": 0
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 9.0,
+        "detection_rate": 0.5625,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 49439.999999999985,
+        "delay_p99_s": 59328.0
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 3.0,
+        "detection_rate": 0.6,
+        "delay_p50_s": 21900.0,
+        "delay_p95_s": 57000.0,
+        "delay_p99_s": 60120.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 1.0,
+        "detection_rate": 0.5,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 30600.0,
+        "delay_p99_s": 30600.0
+      }
+    }
+  },
+  {
+    "detector": "ensemble+rolling",
+    "dataset_version": "nab-aws",
+    "precision": 0.27489768076398363,
+    "recall": 0.24443995147594016,
+    "f1": 0.2587756849315068,
+    "false_positive_rate": 0.07753464624361779,
+    "detection_delay_p50_s": 27150.0,
+    "detection_delay_p95_s": 34860.000000000015,
+    "detection_delay_p99_s": 54011.99999999997,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 1209,
+      "false_positives": 3189,
+      "true_negatives": 37941,
+      "false_negatives": 3737,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 20,
+      "episode_detection_rate": 0.8695652173913043,
+      "delay_samples": 20,
+      "false_alarm_events": 308,
+      "refits_nightly": 146,
+      "refits_new_level": 15,
+      "refits_deferred": 16,
+      "escalations": 0
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 15.0,
+        "detection_rate": 0.9375,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 41159.99999999997,
+        "delay_p99_s": 55271.999999999985
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 3.0,
+        "detection_rate": 0.6,
+        "delay_p50_s": 14100.0,
+        "delay_p95_s": 21120.0,
+        "delay_p99_s": 21744.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 2.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 25200.0,
+        "delay_p95_s": 27360.0,
+        "delay_p99_s": 27552.0
+      }
+    }
+  },
+  {
+    "detector": "ensemble_gated+rolling",
+    "dataset_version": "nab-aws",
+    "precision": 0.4073333333333333,
+    "recall": 0.12353416902547514,
+    "f1": 0.1895749301892647,
+    "false_positive_rate": 0.02161439338682227,
+    "detection_delay_p50_s": 30450.0,
+    "detection_delay_p95_s": 61215.0,
+    "detection_delay_p99_s": 61683.0,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 611,
+      "false_positives": 889,
+      "true_negatives": 40241,
+      "false_negatives": 4335,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 14,
+      "episode_detection_rate": 0.6086956521739131,
+      "delay_samples": 14,
+      "false_alarm_events": 177,
+      "refits_nightly": 147,
+      "refits_new_level": 6,
+      "refits_deferred": 6,
+      "escalations": 0
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 10.0,
+        "detection_rate": 0.625,
+        "delay_p50_s": 30450.0,
+        "delay_p95_s": 47894.99999999997,
+        "delay_p99_s": 59019.0
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 3.0,
+        "detection_rate": 0.6,
+        "delay_p50_s": 21900.0,
+        "delay_p95_s": 57000.0,
+        "delay_p99_s": 60120.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 1.0,
+        "detection_rate": 0.5,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 30600.0,
+        "delay_p99_s": 30600.0
+      }
+    }
+  }
+]
