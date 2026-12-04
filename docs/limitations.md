@@ -82,3 +82,12 @@ The drift guardrails (`docs/notes/drift-guardrails-design.md`) stop automatic
 acceptance beyond 3 x the anchor's IQR, and CUSUM accumulates small shifts.
 A change slow and small enough to stay inside both can still go unnoticed;
 the thesis states the limit in those units rather than claiming none exists.
+
+## Sub-2-sigma short steps are not detected at an acceptable false-alarm rate
+
+No adopted detector catches the simulator's `small_step` (+15 CPU points
+against a baseline standard deviation of 8-12, for 5 minutes): 0-1 of 24 on
+every fresh `v7-subtle` seed. Four pre-registered CUSUM versions either caught
+it while alarming 19-60x too often, or, calibrated to an acceptable rate,
+stopped catching it (`docs/results/results-v7-subtle-s17.md`). Slower and
+larger drifts (`gradual_ramp`) are caught by every detector (16-21 of 21).
