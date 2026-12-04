@@ -380,6 +380,8 @@ class _Tally:
     refits_nightly: int = 0
     refits_new_level: int = 0
     refits_deferred: int = 0
+    #: Separate false alarms: runs of consecutive false-positive windows.
+    false_alarm_events: int = 0
 
 
 def _score_resource(
@@ -476,6 +478,7 @@ def _score_resource(
     elif callable(score_batch) and callable(is_breach):
         batch_scores = score_batch(test_windows)
 
+    in_false_alarm = False
     for index, window in enumerate(test_windows):
         rolling_score: float | None = None
         if roller is not None:
@@ -496,6 +499,7 @@ def _score_resource(
         else:
             predicted = detector.is_anomaly(window)
 
+        false_alarm = fault is None and bool(predicted)
         if fault is not None:
             episodes_seen.add(fault.episode)
             if predicted:
@@ -506,6 +510,12 @@ def _score_resource(
             tally.fp += 1
         else:
             tally.tn += 1
+        # A run of consecutive false-positive windows is ONE false alarm as an
+        # operator experiences it; `fp` counts every window of it. Read-only
+        # bookkeeping: it never feeds back into the tally above.
+        if false_alarm and not in_false_alarm:
+            tally.false_alarm_events += 1
+        in_false_alarm = false_alarm
 
         if predicted:
             # A detection before its episode's fault has even started is a
@@ -653,6 +663,7 @@ def evaluate(
             tally.episodes_detected / tally.episodes_in_test if tally.episodes_in_test else 0.0
         ),
         "delay_samples": len(tally.delays_s),
+        "false_alarm_events": tally.false_alarm_events,
     }
     if policy is not None:
         # Only on rolling results, so a static result's `extra` is unchanged.

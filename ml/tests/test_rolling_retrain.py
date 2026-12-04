@@ -290,3 +290,19 @@ def test_after_an_accepted_shift_refits_train_only_on_the_new_level() -> None:
     for data in roller.refit_inputs[level_refit:]:
         assert all(w.end >= windows[shift].end for w in data)
         assert {statistics.median(w.values["cpu_percent"]) for w in data} <= {49.0, 51.0}
+
+
+# -- separate false alarms (events) ----------------------------------------
+
+
+def test_a_long_false_alarm_counts_as_one_event_but_many_windows() -> None:
+    levels = _wobble(30, 2 * _PER_DAY)
+    start = _test_start(_series(levels))
+    for i in range(start + 10, start + 40):  # one 30-window false alarm
+        levels[i] = 80.0
+    for i in (start + 100, start + 200):  # two 1-window false alarms
+        levels[i] = 80.0
+    tally = _Tally()
+    _score_resource(_STUB, _series(levels), [], tally, {}, split_mode="nab")
+    assert tally.fp == 32
+    assert tally.false_alarm_events == 3

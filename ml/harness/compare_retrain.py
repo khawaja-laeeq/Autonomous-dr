@@ -46,6 +46,15 @@ def false_alarms_per_day(result: EvalResult, step_s: int) -> float:
     return result.extra["false_positives"] / days if days else float("nan")
 
 
+def false_alarm_events_per_day(result: EvalResult, step_s: int) -> float:
+    """Separate false alarms (runs of consecutive false-positive windows) per
+    resource-day -- what an operator actually experiences. `nan` for results
+    produced before the harness counted events."""
+    events = result.extra.get("false_alarm_events")
+    days = result.extra["test_windows"] * step_s / 86_400
+    return events / days if events is not None and days else float("nan")
+
+
 def verdict(
     results: list[EvalResult], step_s: int, candidates: tuple[str, ...] = SUCCESS_CANDIDATES
 ) -> tuple[bool, list[str]]:
@@ -90,9 +99,10 @@ def render(
         "> Design and success rule pre-registered in "
         "`docs/notes/rolling-retrain-design.md` before this ran.",
         "",
-        "| Detector | Caught / total | False alarms / day | Precision | Recall | F1 "
-        "| Delay p50 | Refits (nightly / new level / deferred) |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| Detector | Caught / total | False alarms / day | Separate false alarms "
+        "/ resource-day | Precision | Recall | F1 | Delay p50 "
+        "| Refits (nightly / new level / deferred) |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in results:
         refits = (
@@ -103,7 +113,8 @@ def render(
         )
         lines.append(
             f"| `{r.detector}` | {int(r.extra['episodes_detected'])} / {r.n_episodes} "
-            f"| {_f(false_alarms_per_day(r, step_s), 1)} | {_f(r.precision)} "
+            f"| {_f(false_alarms_per_day(r, step_s), 1)} "
+            f"| {_f(false_alarm_events_per_day(r, step_s), 2)} | {_f(r.precision)} "
             f"| {_f(r.recall)} | {_f(r.f1)} | {_f(r.detection_delay_p50_s, 0)}s | {refits} |"
         )
     passed, checks = verdict(results, step_s, candidates)
@@ -122,7 +133,10 @@ def render(
         "",
         "## Notes",
         "",
-        f"- False alarms per day = false positives / (test windows x {step_s}s), pooled.",
+        f"- False alarms per day = false-positive windows / (test windows x {step_s}s), "
+        "pooled: one alarm lasting an hour counts once per window in it.",
+        "- Separate false alarms / resource-day = runs of consecutive false-positive "
+        "windows over the same pooled time: one stuck alarm counts once.",
         "- Refit data never reads labels. The one label touchpoint is the harness's "
         "existing per-episode hysteresis `reset()`, inherited unchanged from the "
         "fit-once path so both rows stay comparable.",
@@ -154,6 +168,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--json-out", type=Path, default=None)
     parser.add_argument("--render-from", type=Path, default=None)
+    parser.add_argument(
+        "--save-predictions",
+        action="store_true",
+        help="also write predictions-<row>.jsonl per result row (diagnosis only)",
+    )
     args = parser.parse_args(argv)
     stem = f"docs/results/results-{args.dataset_version}-rolling"
     out = args.out or Path(f"{stem}.md")
@@ -174,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
                     args.dataset_root,
                     split_mode=args.split_mode,
                     retrain=mode,
+                    save_predictions=args.save_predictions,
                 )
                 results.append(result)
                 print(f"  f1={result.f1:.3f} fp={int(result.extra['false_positives'])}", flush=True)
