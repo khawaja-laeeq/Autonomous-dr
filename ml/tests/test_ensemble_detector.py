@@ -13,7 +13,7 @@ pytest.importorskip("torch", reason="requires the `ml` extra's torch pin")
 pytest.importorskip("pyod", reason="requires the ml extra")
 pytest.importorskip("sklearn", reason="requires the ml extra")
 
-from ml.detectors import REGISTRY, build  # noqa: E402
+from ml.detectors import REGISTRY  # noqa: E402
 from ml.detectors.ensemble import MEMBERS, VOTES_REQUIRED, EnsembleDetector  # noqa: E402
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -95,9 +95,9 @@ def test_alarm_needs_three_consecutive_breaches() -> None:
 def test_fits_every_member_and_flags_a_clear_spike() -> None:
     levels = [30.0] * 300 + [95.0] * 20 + [30.0] * 20
     windows = _windows(levels)
-    detector = build("ensemble")
+    detector = EnsembleDetector()
     detector.fit(windows[:250])
     scores = detector.score_batch(windows[250:])
-    alarms = [detector.is_breach(s) for s in scores]  # type: ignore[attr-defined]
+    alarms = [detector.is_breach(s) for s in scores]
     assert any(alarms[50:70])
     assert not any(alarms[10:45])
