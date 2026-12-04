@@ -86,11 +86,12 @@ class CusumDetector(AnomalyDetector):
         if self._last_end is not None and window.end == self._last_end:
             return self._last_score  # same window again: never double-count
         top_signal, top_value = None, 0.0
-        for signal, median in self._median.items():
+        for signal in self._median:
             series = window.values.get(signal)
             if not series:
                 continue  # absent is null, not zero: the sums just wait
-            z = (series[-1] - median) / self._sigma[signal]
+            median, sigma = self._reference(signal, window)
+            z = (series[-1] - median) / sigma
             self._high[signal] = max(0.0, self._high[signal] + z - K)
             self._low[signal] = max(0.0, self._low[signal] - z - K)
             value = max(self._high[signal], self._low[signal])
@@ -110,6 +111,10 @@ class CusumDetector(AnomalyDetector):
         }
         return top_value
 
+    def _reference(self, signal: str, window: MetricWindow) -> tuple[float, float]:
+        """(median, sigma) the newest reading is compared against."""
+        return self._median[signal], self._sigma[signal]
+
     def is_breach(self, score: float) -> bool:
         breach = score > self.decision_threshold
         self._consecutive_breaches = self._consecutive_breaches + 1 if breach else 0
@@ -125,3 +130,56 @@ class CusumDetector(AnomalyDetector):
         """Hysteresis only, like every detector. The sums are evidence of
         drift from the anchor, not hysteresis, so they are kept."""
         self._consecutive_breaches = 0
+
+
+def _robust(values: list[float]) -> tuple[float, float]:
+    """(median, sigma) with the same zero-IQR fallback as version 1."""
+    median = _percentile(values, 50)
+    iqr = _percentile(values, 75) - _percentile(values, 25)
+    if iqr > 0:
+        return median, iqr / IQR_TO_SIGMA
+    return median, abs(median) if median else 1.0
+
+
+#: An hour bucket needs this many training samples, or the all-day reference
+#: is used (docs/notes/cusum-v2-design.md section 1.2).
+MIN_HOUR_SAMPLES = 30
+
+
+@register("cusum_v2")
+class CusumV2Detector(CusumDetector):
+    """Version 2 -- `docs/notes/cusum-v2-design.md`: sums restart after an
+    alarm, and the reference is per hour of day."""
+
+    name = "cusum_v2"
+
+    def __init__(self, signals: tuple[str, ...] | None = None) -> None:
+        super().__init__(signals)
+        self._hourly: dict[tuple[str, int], tuple[float, float]] = {}
+
+    def fit(self, X: list[MetricWindow], X_val: list[MetricWindow] | None = None) -> None:
+        super().fit(X, X_val)
+        buckets: dict[tuple[str, int], list[float]] = {}
+        for window in X:
+            for signal in self._median:
+                series = window.values.get(signal)
+                if series:
+                    # The newest reading is the one scored; bucket by its hour.
+                    buckets.setdefault((signal, window.end.hour), []).append(series[-1])
+        self._hourly = {
+            key: _robust(values)
+            for key, values in buckets.items()
+            if len(values) >= MIN_HOUR_SAMPLES
+        }
+
+    def _reference(self, signal: str, window: MetricWindow) -> tuple[float, float]:
+        return self._hourly.get((signal, window.end.hour)) or super()._reference(signal, window)
+
+    def is_breach(self, score: float) -> bool:
+        alarm = super().is_breach(score)
+        if alarm and self._consecutive_breaches == self._required:
+            # Textbook restart after an out-of-control signal: a shift that
+            # persists re-accumulates and alarms again; one that ended does not.
+            self._high = dict.fromkeys(self._high, 0.0)
+            self._low = dict.fromkeys(self._low, 0.0)
+        return alarm

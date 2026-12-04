@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from core.models.domain import MetricWindow
 from ml.detectors import REGISTRY
-from ml.detectors.cusum import CusumDetector, H, K
+from ml.detectors.cusum import CusumDetector, CusumV2Detector, H, K
 
 _T0 = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -88,3 +88,56 @@ def test_reset_clears_hysteresis_but_keeps_the_evidence() -> None:
     detector.reset()
     assert detector._consecutive_breaches == 0
     assert detector.score(windows[10]) > before
+
+
+# -- version 2 (docs/notes/cusum-v2-design.md) ----------------------------------
+
+
+def _daily(n: int, seed: int, amplitude: float = 20.0) -> list[float]:
+    """40 +/- noise, plus a daily cycle -- one sample every 20 s."""
+    import math
+
+    rng = random.Random(seed)
+    per_day = 86_400 // 20
+    return [
+        40.0 + amplitude * math.sin(2 * math.pi * i / per_day) + rng.gauss(0.0, 3.0)
+        for i in range(n)
+    ]
+
+
+def test_v2_is_far_quieter_than_v1_on_a_daily_cycle() -> None:
+    per_day = 86_400 // 20
+    train = _daily(3 * per_day, seed=10)
+    stream = train[-11:] + _daily(per_day, seed=11)
+    v1, v2 = CusumDetector(), CusumV2Detector()
+    v1.fit(_windows(train))
+    v2.fit(_windows(train))
+    windows = _windows(stream)
+    v1_rate = sum(_alarms(v1, windows)) / len(windows)
+    v2_rate = sum(_alarms(v2, windows)) / len(windows)
+    assert v1_rate > 0.3  # version 1's failure, reproduced
+    assert v2_rate < 0.05
+
+
+def test_v2_still_catches_a_small_step_on_a_daily_cycle() -> None:
+    per_day = 86_400 // 20
+    train = _daily(3 * per_day, seed=12)
+    stream = _daily(per_day, seed=13)
+    for i in range(2000, 2015):
+        stream[i] += 15.0  # the simulator's small_step against sd 3 here
+    v2 = CusumV2Detector()
+    v2.fit(_windows(train))
+    alarms = _alarms(v2, _windows(train[-11:] + stream))
+    assert any(alarms[2000:2030])
+
+
+def test_v2_restarts_after_an_alarm_so_it_does_not_stay_on() -> None:
+    train = _noise(2000, seed=14)
+    stream = _noise(400, seed=15)
+    for i in range(100, 110):
+        stream[i] += 40.0  # a short excursion
+    v2 = CusumV2Detector()
+    v2.fit(_windows(train))
+    alarms = _alarms(v2, _windows(train[-11:] + stream))
+    assert any(alarms[100:120])
+    assert not any(alarms[150:])  # v1 would still be in alarm here
