@@ -1,0 +1,212 @@
+[
+  {
+    "detector": "threshold",
+    "dataset_version": "nab-aws",
+    "precision": 0.16504699697307632,
+    "recall": 0.20946219167003638,
+    "f1": 0.18462086786064333,
+    "false_positive_rate": 0.1274252370532458,
+    "detection_delay_p50_s": 30300.0,
+    "detection_delay_p95_s": 44309.99999999997,
+    "detection_delay_p99_s": 57581.999999999985,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 1036,
+      "false_positives": 5241,
+      "true_negatives": 35889,
+      "false_negatives": 3910,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 15,
+      "episode_detection_rate": 0.6521739130434783,
+      "delay_samples": 15
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 10.0,
+        "detection_rate": 0.625,
+        "delay_p50_s": 24600.0,
+        "delay_p95_s": 36795.0,
+        "delay_p99_s": 37119.0
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 3.0,
+        "detection_rate": 0.6,
+        "delay_p50_s": 21900.0,
+        "delay_p95_s": 57000.0,
+        "delay_p99_s": 60120.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 2.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 31050.0,
+        "delay_p95_s": 31725.0,
+        "delay_p99_s": 31785.0
+      }
+    }
+  },
+  {
+    "detector": "threshold+rolling",
+    "dataset_version": "nab-aws",
+    "precision": 0.284115368058545,
+    "recall": 0.13344116457743632,
+    "f1": 0.18159306644655387,
+    "false_positive_rate": 0.04043277413080477,
+    "detection_delay_p50_s": 30600.0,
+    "detection_delay_p95_s": 61125.0,
+    "detection_delay_p99_s": 61665.0,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 660,
+      "false_positives": 1663,
+      "true_negatives": 39467,
+      "false_negatives": 4286,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 16,
+      "episode_detection_rate": 0.6956521739130435,
+      "delay_samples": 16,
+      "refits_nightly": 147,
+      "refits_new_level": 7,
+      "refits_deferred": 12
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 11.0,
+        "detection_rate": 0.6875,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 49500.0,
+        "delay_p99_s": 59340.00000000001
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 3.0,
+        "detection_rate": 0.6,
+        "delay_p50_s": 21900.0,
+        "delay_p95_s": 57000.0,
+        "delay_p99_s": 60120.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 2.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 27300.0,
+        "delay_p95_s": 31350.0,
+        "delay_p99_s": 31710.0
+      }
+    }
+  },
+  {
+    "detector": "ensemble",
+    "dataset_version": "nab-aws",
+    "precision": 0.1670808640795259,
+    "recall": 0.3534169025475131,
+    "f1": 0.2268951194184839,
+    "false_positive_rate": 0.21186481886700706,
+    "detection_delay_p50_s": 22350.0,
+    "detection_delay_p95_s": 34290.00000000002,
+    "detection_delay_p99_s": 53897.99999999997,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 1748,
+      "false_positives": 8714,
+      "true_negatives": 32416,
+      "false_negatives": 3198,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 20,
+      "episode_detection_rate": 0.8695652173913043,
+      "delay_samples": 20
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 14.0,
+        "detection_rate": 0.875,
+        "delay_p50_s": 28500.0,
+        "delay_p95_s": 42029.99999999999,
+        "delay_p99_s": 55445.99999999998
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 4.0,
+        "detection_rate": 0.8,
+        "delay_p50_s": 14850.0,
+        "delay_p95_s": 20955.0,
+        "delay_p99_s": 21711.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 2.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 27000.0,
+        "delay_p95_s": 30780.0,
+        "delay_p99_s": 31116.0
+      }
+    }
+  },
+  {
+    "detector": "ensemble+rolling",
+    "dataset_version": "nab-aws",
+    "precision": 0.27489768076398363,
+    "recall": 0.24443995147594016,
+    "f1": 0.2587756849315068,
+    "false_positive_rate": 0.07753464624361779,
+    "detection_delay_p50_s": 27150.0,
+    "detection_delay_p95_s": 34860.000000000015,
+    "detection_delay_p99_s": 54011.99999999997,
+    "n_episodes": 23,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 1209,
+      "false_positives": 3189,
+      "true_negatives": 37941,
+      "false_negatives": 3737,
+      "train_windows": 8127,
+      "test_windows": 46076,
+      "episodes_detected": 20,
+      "episode_detection_rate": 0.8695652173913043,
+      "delay_samples": 20,
+      "refits_nightly": 146,
+      "refits_new_level": 15,
+      "refits_deferred": 16
+    },
+    "by_shape": {
+      "cpu_percent": {
+        "episodes": 16.0,
+        "detected": 15.0,
+        "detection_rate": 0.9375,
+        "delay_p50_s": 30600.0,
+        "delay_p95_s": 41159.99999999997,
+        "delay_p99_s": 55271.999999999985
+      },
+      "net_in_bytes": {
+        "episodes": 5.0,
+        "detected": 3.0,
+        "detection_rate": 0.6,
+        "delay_p50_s": 14100.0,
+        "delay_p95_s": 21120.0,
+        "delay_p99_s": 21744.0
+      },
+      "request_rate": {
+        "episodes": 2.0,
+        "detected": 2.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 25200.0,
+        "delay_p95_s": 27360.0,
+        "delay_p99_s": 27552.0
+      }
+    }
+  }
+]

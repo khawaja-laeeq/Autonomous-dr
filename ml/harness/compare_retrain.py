@@ -21,8 +21,10 @@ from typing import Any
 from ml.harness.evaluate import DEFAULT_DATASET_ROOT, EvalResult, evaluate, load_manifest
 
 DEFAULT_DETECTORS = ("threshold", "iforest", "lstm", "lstm_v2", "pyod_ecod")
-#: Learned detectors whose `+rolling` row can satisfy the success rule.
-SUCCESS_CANDIDATES = ("iforest", "lstm_v2", "pyod_ecod")
+#: Result rows that can satisfy the rolling-retraining success rule
+#: (`docs/notes/rolling-retrain-design.md`). Other notes name their own rows
+#: via `--candidates` (e.g. `ensemble+rolling`, `docs/notes/ensemble-design.md`).
+SUCCESS_CANDIDATES = ("iforest+rolling", "lstm_v2+rolling", "pyod_ecod+rolling")
 #: Baseline the success rule compares against: static threshold.
 BASELINE = "threshold"
 
@@ -44,24 +46,26 @@ def false_alarms_per_day(result: EvalResult, step_s: int) -> float:
     return result.extra["false_positives"] / days if days else float("nan")
 
 
-def verdict(results: list[EvalResult], step_s: int) -> tuple[bool, list[str]]:
-    """The design note's section 2 rule: some learned `+rolling` detector beats
-    static `threshold` on both F1 and false alarms per day."""
+def verdict(
+    results: list[EvalResult], step_s: int, candidates: tuple[str, ...] = SUCCESS_CANDIDATES
+) -> tuple[bool, list[str]]:
+    """Some candidate row beats static `threshold` on both F1 and false alarms
+    per day -- the rule every design note here pre-registers."""
     by_name = {r.detector: r for r in results}
     base = by_name[BASELINE]
     base_fa = false_alarms_per_day(base, step_s)
     passed = False
     lines = []
-    for name in SUCCESS_CANDIDATES:
-        row = by_name.get(f"{name}+rolling")
+    for name in candidates:
+        row = by_name.get(name)
         if row is None:
-            lines.append(f"- `{name}+rolling`: not run")
+            lines.append(f"- `{name}`: not run")
             continue
         fa = false_alarms_per_day(row, step_s)
         f1_ok, fa_ok = row.f1 > base.f1, fa < base_fa
         passed |= f1_ok and fa_ok
         lines.append(
-            f"- `{name}+rolling`: F1 {row.f1:.3f} vs {base.f1:.3f} "
+            f"- `{name}`: F1 {row.f1:.3f} vs {base.f1:.3f} "
             f"({'better' if f1_ok else 'not better'}), false alarms/day {fa:.1f} vs "
             f"{base_fa:.1f} ({'better' if fa_ok else 'not better'})"
         )
@@ -72,7 +76,12 @@ def _f(value: float, digits: int = 3) -> str:
     return "n/a" if math.isnan(value) else f"{value:.{digits}f}"
 
 
-def render(results: list[EvalResult], manifest: dict[str, Any], primary: bool) -> str:
+def render(
+    results: list[EvalResult],
+    manifest: dict[str, Any],
+    primary: bool,
+    candidates: tuple[str, ...] = SUCCESS_CANDIDATES,
+) -> str:
     step_s = step_seconds(manifest)
     version = manifest["version"]
     lines = [
@@ -97,13 +106,12 @@ def render(results: list[EvalResult], manifest: dict[str, Any], primary: bool) -
             f"| {_f(false_alarms_per_day(r, step_s), 1)} | {_f(r.precision)} "
             f"| {_f(r.recall)} | {_f(r.f1)} | {_f(r.detection_delay_p50_s, 0)}s | {refits} |"
         )
-    passed, checks = verdict(results, step_s)
+    passed, checks = verdict(results, step_s, candidates)
     lines += ["", "## Pre-registered success rule", "", *checks, ""]
     if primary:
         lines.append(
-            f"**Result: {'PASS' if passed else 'FAIL'}.** At least one learned detector with "
-            "rolling retraining had to beat static `threshold` on both F1 and false "
-            "alarms per day."
+            f"**Result: {'PASS' if passed else 'FAIL'}.** At least one of the rows "
+            "above had to beat static `threshold` on both F1 and false alarms per day."
         )
     else:
         lines.append(
@@ -135,6 +143,13 @@ def main(argv: list[str] | None = None) -> int:
         default=[],
         help="detectors run fit-once only, no +rolling row (a compute-budget "
         "exclusion that must be pre-registered in the dataset's design note)",
+    )
+    parser.add_argument(
+        "--candidates",
+        nargs="+",
+        default=list(SUCCESS_CANDIDATES),
+        help="result rows the success rule checks, as named in the design note "
+        "being tested (default: the rolling-retraining note's rows)",
     )
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--json-out", type=Path, default=None)
@@ -174,7 +189,12 @@ def main(argv: list[str] | None = None) -> int:
     out.write_text(
         # Real, independently labelled datasets decide the rule; the simulator
         # (time_based, v6) was pre-registered as an expected null.
-        render(results, manifest, primary=args.split_mode in ("nab", "smd")),
+        render(
+            results,
+            manifest,
+            primary=args.split_mode in ("nab", "smd"),
+            candidates=tuple(args.candidates),
+        ),
         encoding="utf-8",
         newline="\n",
     )
