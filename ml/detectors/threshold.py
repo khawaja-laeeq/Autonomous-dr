@@ -73,7 +73,9 @@ def _percentile(data: list[float], q: float) -> float:
     return ordered[lo] + (ordered[hi] - ordered[lo]) * (rank - lo)
 
 
-def _last_values(window: MetricWindow) -> dict[str, float]:
+def _last_values(
+    window: MetricWindow, signals: tuple[str, ...] = DETECTOR_SIGNALS
+) -> dict[str, float]:
     """Latest reading per *detector* signal that the window actually carries.
 
     Absent signals are skipped, never imputed: a missing key is null, and null
@@ -81,7 +83,7 @@ def _last_values(window: MetricWindow) -> dict[str, float]:
     `DETECTOR_SIGNALS` because it is a monotonic counter.
     """
     latest: dict[str, float] = {}
-    for signal in DETECTOR_SIGNALS:
+    for signal in signals:
         series = window.values.get(signal)
         if series:
             latest[signal] = series[-1]
@@ -106,7 +108,12 @@ class ThresholdDetector(AnomalyDetector):
     # it with the IQR fence; this default is never used for a real decision.
     decision_threshold: float = 0.5
 
-    def __init__(self, use_scale_floor: bool = False) -> None:
+    def __init__(
+        self, use_scale_floor: bool = False, signals: tuple[str, ...] | None = None
+    ) -> None:
+        #: Candidate signals, `DETECTOR_SIGNALS` by default. Only a dataset
+        #: with non-canonical signals passes it (SMD, `docs/notes/smd-design.md`).
+        self._candidates: tuple[str, ...] = tuple(signals) if signals else DETECTOR_SIGNALS
         self._median: dict[str, float] = {}
         self._spread: dict[str, float] = {}
         self._consecutive_breaches = 0
@@ -123,7 +130,7 @@ class ThresholdDetector(AnomalyDetector):
 
         samples: dict[str, list[float]] = {}
         for window in X:
-            for signal in DETECTOR_SIGNALS:
+            for signal in self._candidates:
                 series = window.values.get(signal)
                 if series:
                     samples.setdefault(signal, []).extend(series)
@@ -154,7 +161,7 @@ class ThresholdDetector(AnomalyDetector):
         """Largest spread-scaled deviation of the window's latest reading from
         the fitted per-signal median. A spike in ANY one signal is what this
         baseline rule exists to catch, and scaling is what makes "any" fair."""
-        latest = _last_values(window)
+        latest = _last_values(window, self._candidates)
         deviations = {
             signal: abs(value - self._median[signal]) / self._spread[signal]
             for signal, value in latest.items()
@@ -231,7 +238,7 @@ class UnscaledThresholdDetector(ThresholdDetector):
         sums: dict[str, float] = {}
         counts: dict[str, int] = {}
         for window in X:
-            for signal in DETECTOR_SIGNALS:
+            for signal in self._candidates:
                 for value in window.values.get(signal) or []:
                     sums[signal] = sums.get(signal, 0.0) + value
                     counts[signal] = counts.get(signal, 0) + 1
@@ -258,5 +265,5 @@ class FloorScaledThresholdDetector(ThresholdDetector):
 
     name = "threshold_v2"
 
-    def __init__(self) -> None:
-        super().__init__(use_scale_floor=True)
+    def __init__(self, signals: tuple[str, ...] | None = None) -> None:
+        super().__init__(use_scale_floor=True, signals=signals)

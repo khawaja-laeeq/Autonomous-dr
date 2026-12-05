@@ -1,0 +1,72 @@
+[
+  {
+    "detector": "threshold",
+    "dataset_version": "smd",
+    "precision": 0.09303239830724047,
+    "recall": 0.5465290042113843,
+    "f1": 0.15899928859378706,
+    "false_positive_rate": 0.23105382222641155,
+    "detection_delay_p50_s": 120.0,
+    "detection_delay_p95_s": 2351.999999999999,
+    "detection_delay_p99_s": 6549.599999999984,
+    "n_episodes": 327,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 16092,
+      "false_positives": 156880,
+      "true_negatives": 522096,
+      "false_negatives": 13352,
+      "train_windows": 708097,
+      "test_windows": 708420,
+      "episodes_detected": 237,
+      "episode_detection_rate": 0.7247706422018348,
+      "delay_samples": 237
+    },
+    "by_shape": {
+      "smd": {
+        "episodes": 327.0,
+        "detected": 237.0,
+        "detection_rate": 0.7247706422018348,
+        "delay_p50_s": 120.0,
+        "delay_p95_s": 2351.999999999999,
+        "delay_p99_s": 6549.599999999984
+      }
+    }
+  },
+  {
+    "detector": "ensemble",
+    "dataset_version": "smd",
+    "precision": 0.1606513078810638,
+    "recall": 0.5492120635783182,
+    "f1": 0.24858765747138803,
+    "false_positive_rate": 0.12443444245451975,
+    "detection_delay_p50_s": 120.0,
+    "detection_delay_p95_s": 2261.999999999999,
+    "detection_delay_p99_s": 7224.599999999999,
+    "n_episodes": 327,
+    "seed": 0,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 16171,
+      "false_positives": 84488,
+      "true_negatives": 594488,
+      "false_negatives": 13273,
+      "train_windows": 708097,
+      "test_windows": 708420,
+      "episodes_detected": 254,
+      "episode_detection_rate": 0.7767584097859327,
+      "delay_samples": 254
+    },
+    "by_shape": {
+      "smd": {
+        "episodes": 327.0,
+        "detected": 254.0,
+        "detection_rate": 0.7767584097859327,
+        "delay_p50_s": 120.0,
+        "delay_p95_s": 2261.999999999999,
+        "delay_p99_s": 7224.599999999999
+      }
+    }
+  }
+]

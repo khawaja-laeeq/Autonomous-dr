@@ -60,3 +60,4 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/settings.json.example
+docs/results/*.partial.jsonl
