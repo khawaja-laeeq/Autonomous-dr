@@ -202,10 +202,28 @@ def main(argv: list[str] | None = None) -> int:
     if args.render_from:
         results = [EvalResult(**row) for row in json.loads(args.render_from.read_text())]
     else:
+        # Each finished row is checkpointed to `<json-out>.partial.jsonl` at
+        # once, and a rerun with the same arguments skips rows already there,
+        # so an interrupted multi-hour run loses only the row in progress.
+        partial = json_out.with_name(json_out.name + ".partial.jsonl")
+        done: dict[str, EvalResult] = {}
+        if partial.exists():
+            for line in partial.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    row = EvalResult(**json.loads(line))
+                    done[row.detector] = row
+            print(f"resuming: {len(done)} row(s) already in {partial}", flush=True)
+        json_out.parent.mkdir(parents=True, exist_ok=True)
         results = []
         for name in args.detectors:
             modes = ("none",) if name in args.static_only else tuple(args.modes)
             for mode in modes:
+                base = f"{name}{args.label_suffix}"
+                row_name = base if mode == "none" else f"{base}+{mode}"
+                if row_name in done:
+                    print(f"skipping {row_name} (already scored)", flush=True)
+                    results.append(done[row_name])
+                    continue
                 print(f"scoring {name} ({mode}) on {args.dataset_version} ...", flush=True)
                 result = evaluate(
                     name,
@@ -218,13 +236,15 @@ def main(argv: list[str] | None = None) -> int:
                     **args.detector_kwargs,
                 )
                 results.append(result)
+                with partial.open("a", encoding="utf-8", newline="\n") as handle:
+                    handle.write(json.dumps(asdict(result)) + "\n")
                 print(f"  f1={result.f1:.3f} fp={int(result.extra['false_positives'])}", flush=True)
-        json_out.parent.mkdir(parents=True, exist_ok=True)
         json_out.write_text(
             json.dumps([asdict(r) for r in results], indent=2) + "\n",
             encoding="utf-8",
             newline="\n",
         )
+        partial.unlink(missing_ok=True)
         print(f"wrote {json_out}")
 
     out.parent.mkdir(parents=True, exist_ok=True)
