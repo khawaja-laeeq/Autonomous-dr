@@ -24,6 +24,7 @@ from ml.harness.evaluate import (
     load_fault_intervals,
     load_manifest,
     load_windows_for_resource,
+    nab_protocol_split,
     time_based_split,
 )
 
@@ -39,8 +40,29 @@ def test_split_is_chronological_and_disjoint() -> None:
 
 def test_split_never_shuffles() -> None:
     """Regression guard for the single worst mistake available in this project."""
-    train, val, test = time_based_split(1000)
+    train, val, _test = time_based_split(1000)
     assert train.stop == val.start
+
+
+# -- NAB protocol split (docs/notes/nab-design.md) --------------------------
+
+
+def test_nab_protocol_split_is_15_85() -> None:
+    train, test = nab_protocol_split(100)
+    assert train == slice(0, 15)
+    assert test == slice(15, 100)
+
+
+def test_nab_protocol_split_has_no_validation_slice() -> None:
+    """Two-way, unlike `time_based_split`'s three -- NAB mode never early-stops."""
+    result = nab_protocol_split(100)
+    assert len(result) == 2
+
+
+def test_nab_protocol_split_does_not_change_the_default_70_15_15() -> None:
+    """Adding NAB's split must not touch ADR-0008's split for every other dataset."""
+    train, val, test = time_based_split(100)
+    assert (train, val, test) == (slice(0, 70), slice(70, 85), slice(85, 100))
     assert val.stop == test.start
 
 
@@ -299,6 +321,59 @@ def test_fit_receives_fault_free_validation_windows_from_the_val_slice(
     assert len(captured["X_val"]) < len(windows[val_slice])
     assert captured["X_val"] == expected
     assert all(_fault_at(w, intervals) is None for w in captured["X_val"])
+
+
+# -- NAB split mode (docs/notes/nab-design.md) ------------------------------
+
+
+def test_nab_split_mode_has_no_validation_slice_and_drops_overlapping_train_windows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Under `split_mode="nab"`: train is the first 15% only, fault-overlapping
+    train windows are dropped by the same `_fault_at` rule as every other
+    split, and `X_val` is always `None` -- no early stopping on NAB."""
+    captured: dict[str, list[MetricWindow] | None] = {}
+
+    class _FitSpy(AnomalyDetector):
+        name = "fit_spy_nab"
+        requires_training = True
+
+        def fit(self, X: list[MetricWindow], X_val: list[MetricWindow] | None = None) -> None:
+            captured["X"] = X
+            captured["X_val"] = X_val
+
+        def score(self, window: MetricWindow) -> float:
+            return 0.0
+
+        def explain(self) -> dict[str, object]:
+            return {}
+
+        def is_anomaly(self, window: MetricWindow) -> bool:
+            return False
+
+    monkeypatch.setattr(evaluate_module, "build", lambda name, **kwargs: _FitSpy())
+    # Fault ticks 5-7 sit inside the nab train slice (first 15 of 100 ticks);
+    # a correct filter must drop exactly those 3 from the 15-tick train slice.
+    _write_scripted_dataset(tmp_path, "vnab", intervals=[(0, 5, 8)], n_total=100)
+    result = evaluate_module.evaluate("fit_spy_nab", "vnab", tmp_path, split_mode="nab")
+
+    windows = load_windows_for_resource("vnab", "r1", tmp_path)
+    train_slice, test_slice = nab_protocol_split(len(windows))
+    assert train_slice == slice(0, 15)
+    assert test_slice == slice(15, 100)
+
+    assert captured["X_val"] is None
+    assert len(captured["X"]) == 15 - 3
+    assert result.extra["test_windows"] == 85
+
+
+def test_default_split_mode_is_unaffected_by_nab_mode_existing(tmp_path: Path) -> None:
+    """Adding `split_mode="nab"` must not change what calling `evaluate()` with
+    no `split_mode` argument does."""
+    _write_dataset(tmp_path, ["r1"])
+    default = evaluate("threshold", "vtest", tmp_path)
+    explicit = evaluate("threshold", "vtest", tmp_path, split_mode="time_based")
+    assert asdict(default) == asdict(explicit)
 
 
 def test_batch_scoring_produces_identical_results_to_per_window_scoring(

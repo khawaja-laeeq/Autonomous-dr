@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NAB labelled-window ground truth",
+  "description": "One row per NAB `combined_windows.json` anomaly window. `start`/`end` are that window's exact bounds; a MetricWindow whose latest sample falls in [start, end) for the resource in `affected` is anomalous (ml/harness/evaluate.py's `_fault_at` convention, unchanged for NAB).",
+  "type": "object",
+  "required": [
+    "episode",
+    "shape",
+    "fault_type",
+    "target",
+    "affected",
+    "start",
+    "end"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "episode": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "unique across the dataset"
+    },
+    "shape": {
+      "type": "string",
+      "description": "the mapped canonical signal name"
+    },
+    "fault_type": {
+      "type": "string",
+      "description": "always nab_labelled_anomaly"
+    },
+    "target": {
+      "type": "string",
+      "description": "resource_id (the source NAB file's stem)"
+    },
+    "tenant_id": {
+      "type": "string"
+    },
+    "region": {
+      "type": "string"
+    },
+    "affected": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "duration_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source_file": {
+      "type": "string",
+      "description": "NAB relative path this row came from"
+    }
+  }
+}
