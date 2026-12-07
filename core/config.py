@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     app_env: Literal["local", "ci", "demo"] = "local"
     log_level: str = "INFO"
 
+    # Off by default: per-tick diagnostic logging in ml/tasks.py's live
+    # detection path (see _trace_tick). Never gates behavior, only logging.
+    detector_trace: bool = False
+
     # Persistence
     database_url: str = "postgresql+psycopg://adr:adr_dev_password@localhost:5432/adr"
     redis_url: str = "redis://localhost:6379/0"
@@ -29,7 +33,11 @@ class Settings(BaseSettings):
 
     # API
     api_host: str = "0.0.0.0"  # noqa: S104 -- bound inside Docker only
-    api_port: int = 8000
+    # 8001, not 8000 -- 8000 collides with other projects' dev servers often
+    # enough (a real one squatted on it during Week 5's smoke-test work)
+    # that the default moved rather than asking everyone to remember to
+    # override it.
+    api_port: int = 8001
     cors_origins: str = "http://localhost:5173"
 
     # Pluggable implementations, selected at runtime
@@ -39,8 +47,20 @@ class Settings(BaseSettings):
     executor: Literal["simulated", "aws", "azure", "gcp", "terraform"] = "simulated"
     explainer: Literal["template", "llm"] = "template"
 
+    # Monitor node identity (Week 17). Each node runs a DIFFERENT detector; they all
+    # read the same telemetry, so independence is in the scoring method (ADR-0012).
+    node_id: str = "node-a"
+    node_detector: Literal["threshold", "iforest", "lstm", "gnn"] = "threshold"
+
     # Budget gate (Week 5)
     default_monthly_budget_usd: float = 25.0
+
+    # Risk weight in the utility function (Week 22, ADR-0010). The score itself
+    # updates autonomously; only the bound on its weight is a human-set policy.
+    # Tenants may override at onboarding, same mechanism as the budget cap.
+    w_risk_default: float = 0.10
+    w_risk_min: float = 0.0
+    w_risk_max: float = 0.30
 
     # Cloud credentials -- empty until Week 7
     aws_access_key_id: str = ""

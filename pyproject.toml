@@ -16,6 +16,7 @@ dependencies = [
     "influxdb-client>=1.47",
     "httpx>=0.28",
     "tenacity>=9.0",
+    "pgvector>=0.3",
 ]
 
 [project.optional-dependencies]
@@ -29,13 +30,16 @@ dev = [
     "pre-commit>=4.0",
     "detect-secrets>=1.5",
 ]
-# Installed by the AI role only. torch / torch-geometric are NOT here on purpose:
-# install those per Week 14 with the right CUDA/CPU wheel for your machine.
+# Installed by the AI role only. torch-geometric is NOT here on purpose:
+# install that per Week 14 with the right CUDA/CPU wheel for your machine.
+# torch is pinned to a CPU-only build for the LSTM detector (PB-14); install
+# with: pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
 ml = [
     "numpy>=2.1",
     "pandas>=2.2",
     "scikit-learn>=1.5",
     "pyod>=2.0",
+    "torch==2.14.1",
     "networkx>=3.4",
     "matplotlib>=3.9",
 ]
@@ -56,7 +60,10 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF"]
-ignore = ["S101"]  # assert is fine in tests
+ignore = [
+    "S101",  # assert is fine in tests
+    "RUF100",  # ruff versions disagree on which noqa are needed; keep them
+]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/*" = ["S", "B"]
@@ -70,7 +77,7 @@ ignore_missing_imports = true
 files = ["core", "api"]
 
 [tool.pytest.ini_options]
-testpaths = ["core/tests", "api/tests", "ml/tests"]
+testpaths = ["core/tests", "api/tests", "ml/tests", "scripts/tests"]
 asyncio_mode = "auto"
 addopts = "-q"
 
