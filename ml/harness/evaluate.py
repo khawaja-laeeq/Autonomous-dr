@@ -112,6 +112,22 @@ def time_based_split(
     return slice(0, train_cut), slice(train_cut, val_cut), slice(val_cut, n)
 
 
+def nab_protocol_split(n: int, probation_fraction: float = 0.15) -> tuple[slice, slice]:
+    """Two-way split for NAB-sourced datasets only (`docs/notes/nab-design.md`):
+    train = the first `probation_fraction` of the file (NAB's own probationary
+    period), test = the remainder. No validation slice -- `_score_resource`
+    passes `None` as `X_val` under this split, so the LSTM trains its full
+    `MAX_EPOCHS` with no early stopping, same as it did on v6.
+
+    Deliberately `int(n * probation_fraction)`, not NAB's own
+    `min(0.15n, 0.15*5000)`-capped formula -- see the design doc for why. This
+    is never the default for `evaluate()`/`_score_resource`; ADR-0008's
+    70/15/15 (`time_based_split`) stays the split for every other dataset.
+    """
+    train_cut = int(n * probation_fraction)
+    return slice(0, train_cut), slice(train_cut, n)
+
+
 def _percentile(data: list[float], q: float) -> float:
     """Linear-interpolation percentile, 0 <= q <= 100. Local copy on purpose:
     the harness must not import a detector's internals."""
@@ -323,8 +339,15 @@ def _score_resource(
     detector_kwargs: dict[str, Any],
     predictions_out: IO[str] | None = None,
     recover: timedelta = timedelta(0),
+    split_mode: str = "time_based",
 ) -> None:
     """Fit on this resource's normal train windows, score its test windows.
+
+    `split_mode` selects the split: `"time_based"` (default) is ADR-0008's
+    70/15/15, identical for every dataset except NAB. `"nab"` is
+    `nab_protocol_split` -- train is the first 15% only, there is no
+    validation slice, and `X_val` is always `None` (see
+    `docs/notes/nab-design.md`).
 
     **Episode boundaries reset the detector's hysteresis.** Right before the
     first window strictly inside a new episode's fault interval, `reset()` is
@@ -340,12 +363,16 @@ def _score_resource(
     if len(windows) < 10:
         return
 
-    train_slice, val_slice, test_slice = time_based_split(len(windows))
+    if split_mode == "nab":
+        train_slice, test_slice = nab_protocol_split(len(windows))
+        val_windows: list[MetricWindow] = []
+    else:
+        train_slice, val_slice, test_slice = time_based_split(len(windows))
+        val_windows = [w for w in windows[val_slice] if _fault_at(w, intervals) is None]
+
     train_windows = [w for w in windows[train_slice] if _fault_at(w, intervals) is None]
     if len(train_windows) < 2:
         return
-
-    val_windows = [w for w in windows[val_slice] if _fault_at(w, intervals) is None]
 
     detector = build(detector_name, **detector_kwargs)
     detector.fit(train_windows, val_windows or None)
@@ -455,6 +482,7 @@ def evaluate(
     dataset_version: str = "v1",
     root: Path = DEFAULT_DATASET_ROOT,
     save_predictions: bool = False,
+    split_mode: str = "time_based",
     **detector_kwargs: Any,
 ) -> EvalResult:
     """Score one detector on one dataset version.
@@ -469,6 +497,10 @@ def evaluate(
     (diagnosis only -- see `ml/harness/breakdown.py`). It is pure export: the
     tally loop in `_score_resource` never reads it back, so turning it on
     cannot change a single number in the returned `EvalResult`.
+
+    `split_mode` defaults to `"time_based"` (ADR-0008's 70/15/15, unchanged).
+    `"nab"` selects `nab_protocol_split` for NAB-sourced datasets only -- see
+    `_score_resource` and `docs/notes/nab-design.md`.
     """
     manifest = load_manifest(dataset_version, root)
     intervals_by_resource = load_fault_intervals(dataset_version, root)
@@ -495,6 +527,7 @@ def evaluate(
                 detector_kwargs,
                 predictions_out=predictions_out,
                 recover=recover,
+                split_mode=split_mode,
             )
 
     precision = tally.tp / (tally.tp + tally.fp) if (tally.tp + tally.fp) else 0.0
@@ -789,6 +822,14 @@ def main(argv: list[str] | None = None) -> int:
         "<dataset-root>/<dataset-version>/predictions-<detector>.jsonl, for "
         "ml/harness/breakdown.py. Off by default; does not affect the metrics.",
     )
+    parser.add_argument(
+        "--split-mode",
+        choices=("time_based", "nab"),
+        default="time_based",
+        help="'time_based' (default) is ADR-0008's 70/15/15. 'nab' is the "
+        "NAB probationary-period split (docs/notes/nab-design.md) -- only "
+        "for NAB-sourced datasets.",
+    )
     args = parser.parse_args(argv)
     if args.out is None:
         args.out = Path(f"docs/results/results-{args.dataset_version}.md")
@@ -807,6 +848,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.dataset_version,
                 args.dataset_root,
                 save_predictions=args.save_predictions,
+                split_mode=args.split_mode,
             )
             results.append(result)
             print(
