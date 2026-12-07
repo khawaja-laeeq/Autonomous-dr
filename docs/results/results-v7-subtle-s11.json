@@ -1,0 +1,222 @@
+[
+  {
+    "detector": "threshold",
+    "dataset_version": "v7-subtle-s11",
+    "precision": 0.9903846153846154,
+    "recall": 0.4161616161616162,
+    "f1": 0.5860597439544808,
+    "false_positive_rate": 4.548245514292862e-05,
+    "detection_delay_p50_s": 140.0,
+    "detection_delay_p95_s": 261.99999999999994,
+    "detection_delay_p99_s": 276.4,
+    "n_episodes": 45,
+    "seed": 11,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 412,
+      "false_positives": 4,
+      "true_negatives": 87942,
+      "false_negatives": 578,
+      "train_windows": 410326,
+      "test_windows": 88936,
+      "episodes_detected": 19,
+      "episode_detection_rate": 0.4222222222222222,
+      "delay_samples": 19,
+      "false_alarm_events": 4
+    },
+    "by_shape": {
+      "gradual_ramp": {
+        "episodes": 21.0,
+        "detected": 19.0,
+        "detection_rate": 0.9047619047619048,
+        "delay_p50_s": 140.0,
+        "delay_p95_s": 261.99999999999994,
+        "delay_p99_s": 276.4
+      },
+      "small_step": {
+        "episodes": 24.0,
+        "detected": 0.0,
+        "detection_rate": 0.0,
+        "delay_p50_s": NaN,
+        "delay_p95_s": NaN,
+        "delay_p99_s": NaN
+      }
+    }
+  },
+  {
+    "detector": "iforest",
+    "dataset_version": "v7-subtle-s11",
+    "precision": 0.6413793103448275,
+    "recall": 0.37575757575757573,
+    "f1": 0.47388535031847134,
+    "false_positive_rate": 0.002365087667432288,
+    "detection_delay_p50_s": 200.0,
+    "detection_delay_p95_s": 345.00000000000006,
+    "detection_delay_p99_s": 420.9999999999999,
+    "n_episodes": 45,
+    "seed": 11,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 372,
+      "false_positives": 208,
+      "true_negatives": 87738,
+      "false_negatives": 618,
+      "train_windows": 410326,
+      "test_windows": 88936,
+      "episodes_detected": 20,
+      "episode_detection_rate": 0.4444444444444444,
+      "delay_samples": 20,
+      "false_alarm_events": 43
+    },
+    "by_shape": {
+      "gradual_ramp": {
+        "episodes": 21.0,
+        "detected": 19.0,
+        "detection_rate": 0.9047619047619048,
+        "delay_p50_s": 180.0,
+        "delay_p95_s": 321.99999999999994,
+        "delay_p99_s": 336.4
+      },
+      "small_step": {
+        "episodes": 24.0,
+        "detected": 1.0,
+        "detection_rate": 0.041666666666666664,
+        "delay_p50_s": 440.0,
+        "delay_p95_s": 440.0,
+        "delay_p99_s": 440.0
+      }
+    }
+  },
+  {
+    "detector": "lstm_v2",
+    "dataset_version": "v7-subtle-s11",
+    "precision": 0.6597444089456869,
+    "recall": 0.4171717171717172,
+    "f1": 0.5111386138613861,
+    "false_positive_rate": 0.002421940736360949,
+    "detection_delay_p50_s": 140.0,
+    "detection_delay_p95_s": 261.99999999999994,
+    "detection_delay_p99_s": 276.4,
+    "n_episodes": 45,
+    "seed": 11,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 413,
+      "false_positives": 213,
+      "true_negatives": 87733,
+      "false_negatives": 577,
+      "train_windows": 410326,
+      "test_windows": 88936,
+      "episodes_detected": 19,
+      "episode_detection_rate": 0.4222222222222222,
+      "delay_samples": 19,
+      "false_alarm_events": 26
+    },
+    "by_shape": {
+      "gradual_ramp": {
+        "episodes": 21.0,
+        "detected": 19.0,
+        "detection_rate": 0.9047619047619048,
+        "delay_p50_s": 140.0,
+        "delay_p95_s": 261.99999999999994,
+        "delay_p99_s": 276.4
+      },
+      "small_step": {
+        "episodes": 24.0,
+        "detected": 0.0,
+        "detection_rate": 0.0,
+        "delay_p50_s": NaN,
+        "delay_p95_s": NaN,
+        "delay_p99_s": NaN
+      }
+    }
+  },
+  {
+    "detector": "pyod_ecod",
+    "dataset_version": "v7-subtle-s11",
+    "precision": 0.6739130434782609,
+    "recall": 0.18787878787878787,
+    "f1": 0.2938388625592417,
+    "false_positive_rate": 0.001023355240715894,
+    "detection_delay_p50_s": 400.0,
+    "detection_delay_p95_s": 500.0,
+    "detection_delay_p99_s": 500.0,
+    "n_episodes": 45,
+    "seed": 11,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 186,
+      "false_positives": 90,
+      "true_negatives": 87856,
+      "false_negatives": 804,
+      "train_windows": 410326,
+      "test_windows": 88936,
+      "episodes_detected": 17,
+      "episode_detection_rate": 0.37777777777777777,
+      "delay_samples": 17,
+      "false_alarm_events": 26
+    },
+    "by_shape": {
+      "gradual_ramp": {
+        "episodes": 21.0,
+        "detected": 17.0,
+        "detection_rate": 0.8095238095238095,
+        "delay_p50_s": 400.0,
+        "delay_p95_s": 500.0,
+        "delay_p99_s": 500.0
+      },
+      "small_step": {
+        "episodes": 24.0,
+        "detected": 0.0,
+        "detection_rate": 0.0,
+        "delay_p50_s": NaN,
+        "delay_p95_s": NaN,
+        "delay_p99_s": NaN
+      }
+    }
+  },
+  {
+    "detector": "cusum_v2",
+    "dataset_version": "v7-subtle-s11",
+    "precision": 0.031025941858949288,
+    "recall": 0.4808080808080808,
+    "f1": 0.0582904726916483,
+    "false_positive_rate": 0.1690355445386942,
+    "detection_delay_p50_s": 80.0,
+    "detection_delay_p95_s": 160.0,
+    "detection_delay_p99_s": 258.4000000000003,
+    "n_episodes": 45,
+    "seed": 11,
+    "notes": "simulator data, practice only, not for the thesis",
+    "extra": {
+      "true_positives": 476,
+      "false_positives": 14866,
+      "true_negatives": 73080,
+      "false_negatives": 514,
+      "train_windows": 410326,
+      "test_windows": 88936,
+      "episodes_detected": 45,
+      "episode_detection_rate": 1.0,
+      "delay_samples": 45,
+      "false_alarm_events": 2664
+    },
+    "by_shape": {
+      "gradual_ramp": {
+        "episodes": 21.0,
+        "detected": 21.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 100.0,
+        "delay_p95_s": 140.0,
+        "delay_p99_s": 284.0000000000001
+      },
+      "small_step": {
+        "episodes": 24.0,
+        "detected": 24.0,
+        "detection_rate": 1.0,
+        "delay_p50_s": 80.0,
+        "delay_p95_s": 160.0,
+        "delay_p99_s": 175.39999999999998
+      }
+    }
+  }
+]
