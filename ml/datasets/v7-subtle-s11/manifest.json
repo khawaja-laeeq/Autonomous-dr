@@ -1,0 +1,69 @@
+{
+  "version": "v7-subtle-s11",
+  "seed": 11,
+  "simulator_version": 3,
+  "metric_list_version": {
+    "source": "core.signals.ALL_COLLECTED_SIGNALS",
+    "spec": "docs/metric-schema.md",
+    "canonical_count": 20,
+    "reserve_count": 5,
+    "count": 25,
+    "sha256": "7fad93b7e4f8cbd3"
+  },
+  "created": "2026-12-04",
+  "episode_count": 300,
+  "scheduled_episode_count": 300,
+  "window_count": 592832,
+  "shapes_used": [
+    "gradual_ramp",
+    "small_step"
+  ],
+  "shape_distribution": {
+    "gradual_ramp": 141,
+    "small_step": 159
+  },
+  "shape_schedule": {
+    "ramp_minutes": 10.0,
+    "small_step_seconds": 300,
+    "intermittent_on_minutes": 1.0,
+    "intermittent_off_minutes": 1.0,
+    "intermittent_total_minutes": 10.0,
+    "policy": "round_robin_shuffled_per_virtual_day",
+    "episodes_per_virtual_day": 17
+  },
+  "generator": "ml/datasets/make_episodes.py",
+  "generator_commit": "817cd582050868b08eb2217d571e8329ae40ac25",
+  "fault_store": "memory",
+  "virtual_clock": {
+    "start": "2026-01-01T00:00:00+00:00",
+    "end": "2026-01-18T03:45:00+00:00",
+    "step_seconds": 20
+  },
+  "window_samples": 12,
+  "schedule": {
+    "normal_minutes": 65.0,
+    "fault_seconds_min": 180,
+    "fault_seconds_max": 600,
+    "recover_minutes": 10.0
+  },
+  "fault_type_distribution": {
+    "cpu_ramp": 141,
+    "cpu_step_small": 159
+  },
+  "resources": [
+    "sim-cache-1",
+    "sim-db-1",
+    "sim-db-2",
+    "sim-lb-1",
+    "sim-web-1",
+    "sim-web-2",
+    "sim-web-3",
+    "sim-worker-1"
+  ],
+  "notes": [
+    "Simulator data. Practice only -- not thesis material.",
+    "Fault windows are bounded by clear_fault, not by the Redis TTL.",
+    "region_down labels list every affected resource, not just the target.",
+    "Telemetry is reproducible from `seed` alone, given the same metric list."
+  ]
+}

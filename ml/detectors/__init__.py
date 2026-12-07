@@ -25,9 +25,13 @@ def build(name: str, **kwargs: object) -> AnomalyDetector:
     return REGISTRY[name](**kwargs)  # type: ignore[call-arg, arg-type]
 
 
-# Imported for its @register("threshold") side effect, after REGISTRY/register
-# exist above -- threshold.py imports `register` back from this module.
-from ml.detectors import threshold  # noqa: E402, F401
+# Imported for their @register side effects, after REGISTRY/register exist
+# above -- both import `register` back from this module. Pure Python, so no
+# import guard: "threshold", and "cusum" (docs/notes/cusum-design.md).
+from ml.detectors import (  # noqa: E402
+    cusum,  # noqa: F401
+    threshold,  # noqa: F401
+)
 
 # Same, for @register("iforest") -- but guarded, because iforest.py needs
 # numpy and scikit-learn from the `ml` extra (pyproject.toml) and this module
@@ -47,3 +51,17 @@ with contextlib.suppress(ModuleNotFoundError):
 # (pinned to a CPU-only build, see pyproject.toml).
 with contextlib.suppress(ModuleNotFoundError):
     from ml.detectors import lstm  # noqa: F401
+
+# Same guard, for @register("ensemble") -- it builds iforest, lstm and
+# pyod_ecod, so it is only offered when all three are (docs/notes/ensemble-design.md).
+if {"iforest", "lstm", "pyod_ecod"} <= REGISTRY.keys():
+    from ml.detectors import ensemble  # noqa: F401
+
+# Wrappers that register a variant only for each wrapped detector that is
+# available, so they are safe to import unconditionally after everything
+# above: the latest-reading gate (docs/notes/echo-gate-design.md) and the
+# per-model alarm fixes (docs/notes/per-model-alarm-fixes-design.md).
+from ml.detectors import (  # noqa: E402
+    gated,  # noqa: F401
+    variants,  # noqa: F401
+)

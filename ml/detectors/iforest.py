@@ -69,8 +69,13 @@ class IsolationForestDetector(AnomalyDetector):
         random_state: int = 0,
         consecutive_breaches_required: int = CONSECUTIVE_BREACHES_REQUIRED,
         use_time_of_day: bool = False,
+        signals: tuple[str, ...] | None = None,
     ) -> None:
-        """`use_time_of_day` is an opt-in switch, off by default: it appends
+        """`signals` is the candidate signal list, `DETECTOR_SIGNALS` by
+        default; only a dataset with non-canonical signals passes it (SMD,
+        `docs/notes/smd-design.md`).
+
+        `use_time_of_day` is an opt-in switch, off by default: it appends
         sin/cos-of-hour-of-day features (computed from `window.end`) to every
         vector, so the forest can learn the daily seasonality curve as context
         instead of treating every reading as if it arrived at the same hour.
@@ -88,6 +93,7 @@ class IsolationForestDetector(AnomalyDetector):
             random_state=random_state,
         )
         self._signals: tuple[str, ...] = ()
+        self._candidates: tuple[str, ...] = tuple(signals) if signals else DETECTOR_SIGNALS
         self._train_mean: dict[str, float] = {}
         self._train_std: dict[str, float] = {}
         self._consecutive_breaches = 0
@@ -149,7 +155,7 @@ class IsolationForestDetector(AnomalyDetector):
         # the forest that the passage of time is anomalous.
         present: list[str] = []
         for window in X:
-            for signal in DETECTOR_SIGNALS:
+            for signal in self._candidates:
                 if signal not in present and window.values.get(signal):
                     present.append(signal)
         if not present:
