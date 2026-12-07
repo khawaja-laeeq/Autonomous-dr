@@ -227,9 +227,7 @@ def test_close_stale_incidents_resolves_through_the_state_machine_and_audit_logs
         # resource rows are small, uniquely named per run, and harmless
         # to leave behind, same as this suite already tolerates elsewhere.
         with session_scope() as session:
-            session.execute(
-                text("DELETE FROM incidents WHERE tenant_id = :t"), {"t": tenant_id}
-            )
+            session.execute(text("DELETE FROM incidents WHERE tenant_id = :t"), {"t": tenant_id})
 
 
 def _gate_a_timings(**overrides: float | None) -> dict[str, float | None]:
