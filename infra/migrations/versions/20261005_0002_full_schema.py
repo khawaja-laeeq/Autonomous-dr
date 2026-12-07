@@ -371,9 +371,7 @@ def upgrade() -> None:
         sa.Column("action_cost_usd", sa.Numeric(14, 2), nullable=False),
         sa.Column("system_overhead_usd", sa.Numeric(14, 2), nullable=False),
         sa.Column("net_savings_usd", sa.Numeric(14, 2), nullable=False),
-        sa.Column(
-            "assumptions", pg.JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")
-        ),
+        sa.Column("assumptions", pg.JSONB(), nullable=False, server_default=sa.text("'{}'::jsonb")),
         _now("generated_at"),
         sa.UniqueConstraint("tenant_id", "period_start", "period_end", name="uq_savings_period"),
     )
